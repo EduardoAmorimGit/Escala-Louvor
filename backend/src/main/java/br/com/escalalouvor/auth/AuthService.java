@@ -39,6 +39,9 @@ public class AuthService {
 
     @Transactional(readOnly = true)
     public AuthResponse login(LoginRequest request) {
+        if (br.com.escalalouvor.common.Passwords.tooLong(request.password())) {
+            throw new ApiException(HttpStatus.UNAUTHORIZED, "E-mail ou senha incorretos.");
+        }
         User user = users.findByEmailIgnoreCase(request.email().trim()).orElse(null);
         String hash = user != null ? user.getPasswordHash() : dummyHash;
         boolean matches = passwordEncoder.matches(request.password(), hash);

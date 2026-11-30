@@ -42,9 +42,7 @@ public class MusicianService {
         if (users.existsByEmailIgnoreCase(email)) {
             throw ApiException.conflict("Já existe uma conta com esse e-mail.");
         }
-        if (data.password() == null || data.password().length() < 6) {
-            throw ApiException.badRequest("A senha deve ter pelo menos 6 caracteres.");
-        }
+        br.com.escalalouvor.common.Passwords.validateNew(data.password());
         User user = new User(data.fullName().trim(), email, passwordEncoder.encode(data.password()), Role.MUSICIAN);
         user.setActive(data.active());
         // Nesta versão há uma única banda: todo músico novo entra nela.
@@ -103,9 +101,11 @@ public class MusicianService {
     @Transactional
     public void changeOwnPassword(Long userId, PasswordChangeRequest request) {
         User user = users.findById(userId).orElseThrow(() -> ApiException.notFound("Usuário não encontrado."));
-        if (!passwordEncoder.matches(request.currentPassword(), user.getPasswordHash())) {
+        if (br.com.escalalouvor.common.Passwords.tooLong(request.currentPassword())
+                || !passwordEncoder.matches(request.currentPassword(), user.getPasswordHash())) {
             throw ApiException.badRequest("A senha atual está incorreta.");
         }
+        br.com.escalalouvor.common.Passwords.validateNew(request.newPassword());
         user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
     }
 
@@ -119,7 +119,7 @@ public class MusicianService {
         user.setFullName(fullName.trim());
         user.setEmail(normalized);
         profile.setPhone(blankToNull(phone));
-        profile.replaceInstruments(instrumentService.resolveActive(instrumentIds));
+        profile.replaceInstruments(instrumentService.resolve(instrumentIds, profile.getInstruments()));
     }
 
     private MusicianProfile profile(Long userId) {

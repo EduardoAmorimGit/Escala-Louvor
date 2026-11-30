@@ -25,7 +25,10 @@ public final class AvailabilityDtos {
             List<MyServiceAvailability> services) {
     }
 
-    public record SaveAvailabilityRequest(@NotNull(message = "Informe os cultos selecionados.") List<Long> availableServiceIds) {
+    public record SaveAvailabilityRequest(
+            @NotNull(message = "Informe os cultos selecionados.")
+            @jakarta.validation.constraints.Size(max = 200, message = "Seleção inválida.")
+            List<@NotNull(message = "Culto inválido.") Long> availableServiceIds) {
     }
 
     public record MusicianAvailability(Long id, String fullName, List<InstrumentRef> instruments,

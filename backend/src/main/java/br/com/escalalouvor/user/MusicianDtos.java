@@ -39,7 +39,7 @@ public final class MusicianDtos {
             Boolean active) {
     }
 
-    public record ActiveRequest(boolean active) {
+    public record ActiveRequest(@jakarta.validation.constraints.NotNull(message = "Informe se o cadastro fica ativo.") Boolean active) {
     }
 
     /** Edição do próprio cadastro pelo músico. */

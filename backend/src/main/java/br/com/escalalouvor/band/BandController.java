@@ -61,7 +61,7 @@ public class BandController {
     }
 
     @PutMapping("/api/admin/band/invite")
-    BandResponse inviteStatus(@RequestBody InviteStatusRequest request) {
+    BandResponse inviteStatus(@Valid @RequestBody InviteStatusRequest request) {
         return service.setInviteActive(request.active());
     }
 }

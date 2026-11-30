@@ -14,7 +14,7 @@ public final class AuthDtos {
 
     public record LoginRequest(
             @NotBlank(message = "Informe o e-mail.") @Email(message = "E-mail inválido.") String email,
-            @NotBlank(message = "Informe a senha.") String password) {
+            @NotBlank(message = "Informe a senha.") @Size(max = 128, message = "Senha inválida.") String password) {
     }
 
     public record RegisterRequest(

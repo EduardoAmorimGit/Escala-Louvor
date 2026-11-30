@@ -28,6 +28,6 @@ public final class BandDtos {
             @NotBlank(message = "Informe o nome da banda.") @Size(max = 120, message = "Nome muito longo.") String name) {
     }
 
-    public record InviteStatusRequest(boolean active) {
+    public record InviteStatusRequest(@jakarta.validation.constraints.NotNull(message = "Informe se o convite fica ativo.") Boolean active) {
     }
 }

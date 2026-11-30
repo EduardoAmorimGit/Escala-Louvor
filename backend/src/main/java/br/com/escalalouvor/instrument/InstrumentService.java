@@ -55,6 +55,9 @@ public class InstrumentService {
             instrument.setDisplayOrder(request.displayOrder());
         }
         if (request.active() != null) {
+            if (instrument.isVocal() && !request.active()) {
+                throw ApiException.badRequest("O Vocal não pode ser desativado: ele é usado na escala e no repertório.");
+            }
             instrument.setActive(request.active());
         }
         return InstrumentResponse.of(instrument);
@@ -66,12 +69,22 @@ public class InstrumentService {
 
     /** Instrumentos ativos com os ids informados; ids inexistentes ou inativos geram erro. */
     public Set<Instrument> resolveActive(Collection<Long> ids) {
+        return resolve(ids, Set.of());
+    }
+
+    /**
+     * Como {@link #resolveActive}, mas aceita instrumentos já desativados que o músico possui:
+     * desativar um instrumento não pode impedir o músico de salvar o próprio cadastro.
+     */
+    public Set<Instrument> resolve(Collection<Long> ids, Set<Instrument> alreadyHeld) {
         if (ids == null || ids.isEmpty()) {
             return new HashSet<>();
         }
         Set<Long> unique = new HashSet<>(ids);
         List<Instrument> found = instruments.findAllById(unique);
-        if (found.size() != unique.size() || found.stream().anyMatch(i -> !i.isActive())) {
+        Set<Long> heldIds = new HashSet<>();
+        alreadyHeld.forEach(i -> heldIds.add(i.getId()));
+        if (found.size() != unique.size() || found.stream().anyMatch(i -> !i.isActive() && !heldIds.contains(i.getId()))) {
             throw ApiException.badRequest("Um ou mais instrumentos selecionados não estão disponíveis.");
         }
         return new HashSet<>(found);

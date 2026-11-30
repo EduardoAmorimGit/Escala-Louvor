@@ -49,7 +49,12 @@ public class AdminBootstrap implements ApplicationRunner {
             }
             return;
         }
-        if (users.existsByEmailIgnoreCase(email.trim())) {
+        User existing = users.findByEmailIgnoreCase(email.trim()).orElse(null);
+        if (existing != null) {
+            if (!existing.isAdmin()) {
+                log.error("ADMIN_EMAIL ({}) pertence a uma conta de músico. Nenhum administrador foi criado; "
+                        + "defina outro e-mail em ADMIN_EMAIL.", email.trim());
+            }
             return;
         }
         if (password == null || password.length() < 8) {

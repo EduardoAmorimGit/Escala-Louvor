@@ -43,7 +43,7 @@ public class AdminMusicianController {
     }
 
     @PatchMapping("/{id}/active")
-    MusicianResponse setActive(@PathVariable Long id, @RequestBody ActiveRequest request) {
+    MusicianResponse setActive(@PathVariable Long id, @Valid @RequestBody ActiveRequest request) {
         return service.setActive(id, request.active());
     }
 }

@@ -26,7 +26,9 @@ public final class ScaleDtos {
     }
 
     public record SaveScaleRequest(
-            @NotNull(message = "Informe a lista de integrantes.") List<@Valid AssignmentRequest> assignments,
+            @NotNull(message = "Informe a lista de integrantes.")
+            @jakarta.validation.constraints.Size(max = 60, message = "Escala com integrantes demais.")
+            List<@NotNull(message = "Integrante inválido.") @Valid AssignmentRequest> assignments,
             @NotNull(message = "Informe o status da escala.") ScaleStatus status) {
     }
 

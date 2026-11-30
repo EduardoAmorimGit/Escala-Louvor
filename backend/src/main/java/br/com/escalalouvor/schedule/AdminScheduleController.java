@@ -39,7 +39,7 @@ public class AdminScheduleController {
 
     @PutMapping("/months/{year}/{month}/availability-window")
     MonthResponse availabilityWindow(@PathVariable int year, @PathVariable int month,
-            @RequestBody AvailabilityWindowRequest request) {
+            @Valid @RequestBody AvailabilityWindowRequest request) {
         return service.setAvailabilityOpen(year, month, request.open());
     }
 
