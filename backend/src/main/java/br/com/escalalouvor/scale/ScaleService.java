@@ -60,8 +60,8 @@ public class ScaleService {
     }
 
     /**
-     * Substitui a escala do culto. O mesmo músico não pode repetir a mesma função, mas pode
-     * exercer funções diferentes no mesmo culto.
+     * Substitui a escala do culto. Cada músico toca no máximo um instrumento por culto; o vocal
+     * pode ser acumulado com o instrumento.
      */
     @Transactional
     public ScaleResponse save(Long serviceId, List<AssignmentRequest> requested, ScaleStatus status) {
@@ -80,6 +80,14 @@ public class ScaleService {
         }
 
         Map<Long, User> musicians = loadMusicians(requested);
+        Set<Long> withInstrument = new HashSet<>();
+        for (AssignmentRequest r : requested) {
+            if (r.instrumentId() != null && !withInstrument.add(r.userId())) {
+                throw ApiException.badRequest(musicians.get(r.userId()).getFullName()
+                        + " já está em outro instrumento neste culto. Cada músico toca apenas um instrumento"
+                        + " por culto (o vocal pode ser acumulado).");
+            }
+        }
         Map<Long, Instrument> instrumentCache = new HashMap<>();
         assignments.deleteByService(serviceId);
         WorshipService managed = scheduleService.get(serviceId);

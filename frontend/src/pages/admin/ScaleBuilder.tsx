@@ -73,6 +73,9 @@ function Builder({ serviceId, onSaved }: { serviceId: number; onSaved: () => voi
 
   const add = (userId: number, instrumentId: number | null) => {
     if (slots.some((s) => s.userId === userId && s.instrumentId === instrumentId)) return toast.error('Este músico já está nesta função.')
+    if (instrumentId !== null && slots.some((s) => s.userId === userId && s.instrumentId !== null)) {
+      return toast.error(`${byId.get(userId)?.fullName} já está em outro instrumento. Cada músico toca apenas um instrumento por culto (o vocal pode ser acumulado).`)
+    }
     setSlots([...slots, { userId, instrumentId }])
   }
   const remove = (slot: Slot) => setSlots(slots.filter((s) => !(s.userId === slot.userId && s.instrumentId === slot.instrumentId)))
@@ -97,6 +100,11 @@ function Builder({ serviceId, onSaved }: { serviceId: number; onSaved: () => voi
     } finally {
       setSaving(null)
     }
+  }
+
+  const instrumentOf = (userId: number) => {
+    const slot = slots.find((s) => s.userId === userId && s.instrumentId !== null)
+    return slot ? functions.find((f) => f.id === slot.instrumentId)?.name ?? 'outro instrumento' : null
   }
 
   const candidatesFor = (instrumentId: number | null) =>
@@ -147,7 +155,7 @@ function Builder({ serviceId, onSaved }: { serviceId: number; onSaved: () => voi
                     </span>
                   )
                 })}
-                <AddSelect options={options} onPick={(id) => add(id, f.id)} label={`Adicionar em ${f.name}`} />
+                <AddSelect options={options} onPick={(id) => add(id, f.id)} label={`Adicionar em ${f.name}`} busyWith={f.id === null ? () => null : instrumentOf} />
               </div>
             </li>
           )
@@ -187,7 +195,9 @@ function Builder({ serviceId, onSaved }: { serviceId: number; onSaved: () => voi
   )
 }
 
-function AddSelect({ options, onPick, label }: { options: MusicianAvailability[]; onPick: (id: number) => void; label: string }) {
+function AddSelect({ options, onPick, label, busyWith }: { options: MusicianAvailability[]; onPick: (id: number) => void; label: string; busyWith: (userId: number) => string | null }) {
+  const busy = options.filter((o) => busyWith(o.id))
+  const free = options.filter((o) => !busyWith(o.id))
   const groups: [AvailabilityStatus, string][] = [['AVAILABLE', 'Disponíveis'], ['PENDING', 'Não responderam'], ['UNAVAILABLE', 'Indisponíveis']]
   return (
     <div className="relative">
@@ -199,13 +209,18 @@ function AddSelect({ options, onPick, label }: { options: MusicianAvailability[]
       >
         <option value="">Adicionar</option>
         {groups.map(([status, title]) => {
-          const list = options.filter((o) => o.status === status)
+          const list = free.filter((o) => o.status === status)
           return list.length ? (
             <optgroup key={status} label={title}>
               {list.map((o) => <option key={o.id} value={o.id}>{o.fullName}</option>)}
             </optgroup>
           ) : null
         })}
+        {busy.length > 0 && (
+          <optgroup label="Já escalados em outro instrumento">
+            {busy.map((o) => <option key={o.id} value={o.id} disabled>{o.fullName} ({busyWith(o.id)})</option>)}
+          </optgroup>
+        )}
       </select>
       <Plus className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-slate-400" />
     </div>

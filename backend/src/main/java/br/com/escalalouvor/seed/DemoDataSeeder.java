@@ -2,7 +2,6 @@ package br.com.escalalouvor.seed;
 
 import br.com.escalalouvor.availability.Availability;
 import br.com.escalalouvor.availability.AvailabilityRepository;
-import br.com.escalalouvor.instrument.Instrument;
 import br.com.escalalouvor.instrument.InstrumentRepository;
 import br.com.escalalouvor.repertoire.RepertoireDtos.RepertoireItemRequest;
 import br.com.escalalouvor.repertoire.RepertoireService;
@@ -92,9 +91,6 @@ public class DemoDataSeeder implements ApplicationRunner {
         log.info("Criando dados de demonstração...");
 
         Map<String, Long> instrumentIds = new HashMap<>();
-        if (instruments.findAll().stream().noneMatch(i -> i.getName().equals("Percussão"))) {
-            instruments.save(new Instrument("Percussão", 6));
-        }
         instruments.findAll().forEach(i -> instrumentIds.put(i.getName(), i.getId()));
 
         List<Demo> demo = List.of(
@@ -107,7 +103,7 @@ public class DemoDataSeeder implements ApplicationRunner {
                 new Demo("ana", "Ana Souza", true, true, "Teclado"),
                 new Demo("carlos", "Carlos Lima", false, true, "Teclado"),
                 new Demo("bruno", "Bruno Almeida", false, true, "Bateria"),
-                new Demo("rafael", "Rafael Gomes", false, true, "Bateria", "Percussão"),
+                new Demo("rafael", "Rafael Gomes", false, true, "Bateria"),
                 new Demo("maria", "Maria Fernandes", true, true),
                 new Demo("juliana", "Juliana Ribeiro", true, true, "Violão"),
                 new Demo("beatriz", "Beatriz Martins", true, true),
