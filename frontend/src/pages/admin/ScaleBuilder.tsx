@@ -1,4 +1,4 @@
-import { AlertTriangle, ClipboardList, Mic2, Plus, Send, Undo2, X } from 'lucide-react'
+import { AlertTriangle, ClipboardList, Mic, Plus, Send, Undo2, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { api, errorMessage } from '../../api/client'
@@ -132,7 +132,7 @@ function Builder({ serviceId, onSaved }: { serviceId: number; onSaved: () => voi
           return (
             <li key={f.id ?? 'vocal'} className="grid gap-3 px-5 py-4 sm:grid-cols-[140px_1fr]">
               <div className="flex items-center gap-2 font-medium text-navy-900">
-                {f.id === null && <Mic2 className="size-4 text-gold-500" />}
+                {f.id === null && <Mic className="size-4 text-gold-500" />}
                 {f.name}
               </div>
               <div className="flex flex-wrap items-center gap-2">

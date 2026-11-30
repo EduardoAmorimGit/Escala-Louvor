@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, ExternalLink, ListMusic, Mic2, Plus, Save, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, ExternalLink, ListMusic, Mic, Plus, Save, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { api, errorMessage } from '../../api/client'
@@ -154,7 +154,7 @@ function Editor({ serviceId, onSaved }: { serviceId: number; onSaved: () => void
                       <Input value={r.notes} onChange={(e) => update(r.key, { notes: e.target.value })} placeholder="Observações" maxLength={500} aria-label="Observações" />
                     </div>
                     <div>
-                      <p className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-slate-500"><Mic2 className="size-3.5" /> Vocalistas responsáveis</p>
+                      <p className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-slate-500"><Mic className="size-3.5" /> Vocalistas responsáveis</p>
                       <div className="flex flex-wrap gap-1.5">
                         {vocalOptions.length === 0 && <span className="text-sm text-slate-400">Nenhum músico ativo participa do vocal.</span>}
                         {vocalOptions.map((v) => {

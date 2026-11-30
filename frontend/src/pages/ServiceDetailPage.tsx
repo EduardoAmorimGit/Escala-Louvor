@@ -1,4 +1,4 @@
-import { ArrowLeft, ExternalLink, Mic2, Music4, Users } from 'lucide-react'
+import { ArrowLeft, ExternalLink, Mic, Music4, Users } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
 import type { ServiceDetail } from '../api/types'
 import { ActiveBadge, ScaleBadge } from '../components/shared'
@@ -79,7 +79,7 @@ export default function ServiceDetailPage({ admin }: { admin?: boolean }) {
                         </div>
                         <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
                           <span className="flex items-center gap-1.5 text-slate-600">
-                            <Mic2 className="size-4 text-gold-500" />
+                            <Mic className="size-4 text-gold-500" />
                             {r.vocalists.length ? r.vocalists.map((v) => v.fullName.split(' ')[0]).join(' e ') : 'Vocal não definido'}
                           </span>
                           {r.link && (

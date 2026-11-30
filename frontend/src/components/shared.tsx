@@ -1,4 +1,4 @@
-import { CalendarDays, Check, ChevronLeft, ChevronRight, Clock, Mic2 } from 'lucide-react'
+import { CalendarDays, Check, ChevronLeft, ChevronRight, Clock, Mic } from 'lucide-react'
 import type { AvailabilityStatus, InstrumentRef, ScaleStatus, Service } from '../api/types'
 import { dayNumber, monthLabel, monthShort, shiftMonth, time } from '../lib/format'
 import { Badge, Chip, cx } from './ui'
@@ -64,7 +64,7 @@ export function SkillTags({ instruments, singsVocal }: { instruments: Instrument
     <div className="flex flex-wrap gap-1">
       {singsVocal && (
         <Badge tone="gold">
-          <Mic2 className="size-3" aria-hidden /> Vocal
+          <Mic className="size-3" aria-hidden /> Vocal
         </Badge>
       )}
       {instruments.map((i) => (
@@ -108,7 +108,7 @@ export function SkillsPicker({
         <p className="mb-2 text-sm font-medium text-slate-700">Participa do vocal?</p>
         <div className="flex gap-2">
           <Chip selected={singsVocal} onClick={() => onVocalChange(true)}>
-            <Mic2 className="size-3.5" aria-hidden /> Sim
+            <Mic className="size-3.5" aria-hidden /> Sim
           </Chip>
           <Chip selected={!singsVocal} onClick={() => onVocalChange(false)}>
             Não

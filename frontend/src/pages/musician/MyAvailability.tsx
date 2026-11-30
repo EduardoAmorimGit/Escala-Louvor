@@ -22,8 +22,10 @@ export default function MyAvailability() {
   useEffect(() => {
     if (!data) return
     setSelected(new Set(data.services.filter((s) => s.available).map((s) => s.serviceId)))
-    setJustSaved(false)
   }, [data])
+
+  // Trocar de mês limpa a confirmação do salvamento anterior.
+  useEffect(() => setJustSaved(false), [path])
 
   const dirty = useMemo(() => {
     if (!data) return false
