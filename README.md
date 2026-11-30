@@ -106,6 +106,7 @@ Veja `.env.example`. As principais:
 | `JWT_ACCESS_TTL`        | Validade do login (padrão `12h`) |
 | `ADMIN_*`               | Primeira conta administrativa |
 | `DEMO_DATA_ENABLED`     | Cria dados fictícios (somente desenvolvimento) |
+| `AUTH_RATE_LIMIT`, `AUTH_RATE_WINDOW` | Tentativas de login, cadastro e convite por IP (padrão 10 por minuto) |
 | `CORS_ALLOWED_ORIGINS`  | Origens do front-end permitidas, separadas por vírgula |
 
 ## Testes
@@ -122,6 +123,12 @@ cd backend
 - `SecurityIT`: o cadastro público nunca cria ADMIN, e o músico não acessa as rotas administrativas. O repertório só fica visível para quem está escalado numa escala publicada. O login recusa senha errada e conta desativada.
 
 Os testes de integração sobem um PostgreSQL descartável com Testcontainers, por isso o Docker precisa estar em execução.
+
+## Segurança
+
+- Senhas com BCrypt e login por JWT; perfis ADMIN e MUSICIAN com rotas separadas.
+- Toda requisição confere se a conta ainda existe e está ativa: desativar um músico encerra o acesso na hora.
+- Login, cadastro e consulta de convite têm limite de tentativas por IP. Atrás de um proxy reverso, configure-o para repassar o IP real do cliente.
 
 ## Regras principais
 
