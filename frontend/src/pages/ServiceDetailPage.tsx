@@ -1,12 +1,12 @@
-import { ArrowLeft, Check, ExternalLink, Mic, Music4, Users } from 'lucide-react'
-import { useState } from 'react'
+import { ArrowLeft, ExternalLink, Mic, Music4, Users } from 'lucide-react'
 import { toast } from 'sonner'
 import { api, errorMessage } from '../api/client'
 import { Link, useParams } from 'react-router-dom'
 import type { RepertoireItem, ServiceDetail, VocalistRef } from '../api/types'
 import { useAuth } from '../auth/AuthContext'
 import { ActiveBadge, ScaleBadge } from '../components/shared'
-import { Badge, Button, Card, CardHeader, EmptyState, ErrorState, Input, PageHeader, Spinner } from '../components/ui'
+import { SingerKeyChip } from '../components/KeyPicker'
+import { Badge, Card, CardHeader, EmptyState, ErrorState, PageHeader, Spinner } from '../components/ui'
 import { linkLabel, serviceTitle, plural } from '../lib/format'
 import { useApi } from '../lib/useApi'
 
@@ -76,11 +76,7 @@ export default function ServiceDetailPage({ admin }: { admin?: boolean }) {
                             <p className="font-semibold text-navy-900">{r.title}</p>
                             {r.artist && <p className="text-sm text-slate-500">{r.artist}</p>}
                           </div>
-                          <div className="flex items-center gap-2">
-                            <span className="rounded-md bg-navy-900 px-2.5 py-1 text-sm font-semibold text-white" title="Tom">
-                              {r.key ? `Tom ${r.key}` : r.vocalists.length ? 'Tom por cantor' : 'Tom —'}
-                            </span>
-                          </div>
+
                         </div>
                         <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
                           {r.vocalists.length === 0 && (
@@ -90,11 +86,7 @@ export default function ServiceDetailPage({ admin }: { admin?: boolean }) {
                             !admin && v.id === user?.id ? (
                               <MyKey key={v.id} serviceId={data.service.id} item={r} me={v} onSaved={setData} />
                             ) : (
-                              <span key={v.id} className="inline-flex items-center gap-1.5 rounded-full bg-gold-50 px-2.5 py-1 text-slate-700 ring-1 ring-gold-100">
-                                <Mic className="size-3.5 text-gold-600" />
-                                {v.fullName.split(' ')[0]}
-                                {v.key && <strong className="text-navy-900">· {v.key}</strong>}
-                              </span>
+                              <SingerKeyChip key={v.id} name={v.fullName.split(' ')[0]} value={v.key} />
                             ),
                           )}
                           {r.link && (
@@ -117,44 +109,16 @@ export default function ServiceDetailPage({ admin }: { admin?: boolean }) {
   )
 }
 
-/** O cantor vê e altera o próprio tom; o novo tom fica como padrão dele nesta música. */
+/** O cantor altera o próprio tom; vale para esta música em qualquer culto. */
 function MyKey({ serviceId, item, me, onSaved }: { serviceId: number; item: RepertoireItem; me: VocalistRef; onSaved: (d: ServiceDetail) => void }) {
-  const [value, setValue] = useState(me.key ?? '')
-  const [saving, setSaving] = useState(false)
-  const changed = value.trim() !== (me.key ?? '') && value.trim() !== ''
-
-  const save = async () => {
-    setSaving(true)
+  const save = async (key: string | null) => {
+    if (!key) return toast.error('Escolha um tom.')
     try {
-      onSaved(await api.put<ServiceDetail>(`/api/me/services/${serviceId}/repertoire/${item.id}/key`, { key: value.trim() }))
-      toast.success(`Seu tom em “${item.title}” agora é ${value.trim()}.`)
+      onSaved(await api.put<ServiceDetail>(`/api/me/services/${serviceId}/repertoire/${item.id}/key`, { key }))
+      toast.success(`Seu tom em “${item.title}” agora é ${key}.`)
     } catch (err) {
       toast.error(errorMessage(err))
-    } finally {
-      setSaving(false)
     }
   }
-
-  return (
-    <span className="inline-flex items-center gap-2 rounded-full bg-navy-900 py-1 pr-1 pl-3 text-white">
-      <Mic className="size-3.5 text-gold-300" />
-      <span className="text-sm font-semibold">Seu tom</span>
-      <span className="w-16 shrink-0">
-      <Input
-        value={value}
-        onChange={(e) => setValue(e.target.value)}
-        onKeyDown={(e) => e.key === 'Enter' && changed && save()}
-        placeholder={item.originalKey ?? 'Tom'}
-        maxLength={10}
-        aria-label={`Seu tom em ${item.title}`}
-        className="h-7 rounded-full px-2 text-center text-sm font-bold text-navy-900"
-      />
-      </span>
-      {changed && (
-        <Button size="sm" variant="gold" onClick={save} loading={saving} className="h-7 rounded-full px-2.5" aria-label="Salvar meu tom">
-          <Check className="size-3.5" />
-        </Button>
-      )}
-    </span>
-  )
+  return <SingerKeyChip name="Você" value={me.key} highlight onKeyChange={save} />
 }

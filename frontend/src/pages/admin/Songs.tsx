@@ -1,9 +1,11 @@
-import { ExternalLink, Music4, Pencil, Plus, Search, Trash2 } from 'lucide-react'
+import { ExternalLink, Mic, Music4, Pencil, Plus, Search, Trash2 } from 'lucide-react'
+import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
 import { api, ApiError, errorMessage } from '../../api/client'
-import type { Song } from '../../api/types'
-import { Badge, Button, Card, EmptyState, ErrorState, Field, Input, Modal, PageHeader, Spinner, Textarea } from '../../components/ui'
+import type { Musician, Song } from '../../api/types'
+import { SingerKeyChip } from '../../components/KeyPicker'
+import { Button, Card, EmptyState, ErrorState, Field, Input, Modal, PageHeader, Spinner, Textarea } from '../../components/ui'
 import { isUrl, linkLabel } from '../../lib/format'
 import { useApi } from '../../lib/useApi'
 
@@ -18,6 +20,7 @@ export default function Songs() {
   const [editing, setEditing] = useState<Song | 'new' | null>(null)
   const [deleting, setDeleting] = useState<Song | null>(null)
   const [busy, setBusy] = useState(false)
+  const vocalists = useApi<Musician[]>('/api/admin/musicians?vocal=true&active=true')
 
   const remove = async () => {
     if (!deleting) return
@@ -51,22 +54,24 @@ export default function Songs() {
         ) : (
           <ul className="stagger divide-y divide-slate-100">
             {data.map((s) => (
-              <li key={s.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3">
-                <div className="min-w-48 flex-1">
-                  <p className="font-medium text-navy-900">{s.title}</p>
-                  <p className="text-sm text-slate-500">{s.artist ?? 'Artista não informado'}</p>
-                  {s.notes && <p className="mt-1 text-xs text-slate-500">{s.notes}</p>}
+              <li key={s.id} className="px-5 py-4">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                  <div className="min-w-48 flex-1">
+                    <p className="font-bold text-navy-900">{s.title}</p>
+                    <p className="text-sm text-slate-500">{s.artist ?? 'Artista não informado'}{s.originalKey ? ` · Original em ${s.originalKey}` : ''}</p>
+                    {s.notes && <p className="mt-1 text-xs text-slate-500">{s.notes}</p>}
+                  </div>
+                  {s.link && (
+                    <a href={s.link} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-sm font-medium text-navy-700 hover:underline">
+                      <ExternalLink className="size-3.5" /> {linkLabel(s.link)}
+                    </a>
+                  )}
+                  <div className="flex gap-1">
+                    <Button size="sm" variant="ghost" onClick={() => setEditing(s)}><Pencil className="size-4" /> Editar</Button>
+                    <Button size="sm" variant="ghost" onClick={() => setDeleting(s)} aria-label={`Excluir ${s.title}`}><Trash2 className="size-4 text-red-600" /></Button>
+                  </div>
                 </div>
-                {s.originalKey && <Badge tone="navy">Tom original: {s.originalKey}</Badge>}
-                {s.link && (
-                  <a href={s.link} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-sm font-medium text-navy-700 hover:underline">
-                    <ExternalLink className="size-3.5" /> {linkLabel(s.link)}
-                  </a>
-                )}
-                <div className="flex gap-1">
-                  <Button size="sm" variant="ghost" onClick={() => setEditing(s)}><Pencil className="size-4" /> Editar</Button>
-                  <Button size="sm" variant="ghost" onClick={() => setDeleting(s)} aria-label={`Excluir ${s.title}`}><Trash2 className="size-4 text-red-600" /></Button>
-                </div>
+                <SingerKeys song={s} singers={vocalists.data ?? []} onChanged={reload} />
               </li>
             ))}
           </ul>
@@ -134,5 +139,74 @@ export function SongForm({ song, onClose, onSaved }: { song: Song | null; onClos
         <button type="submit" className="hidden" />
       </form>
     </Modal>
+  )
+}
+
+/** Tom de cada cantor nesta música: vale para qualquer culto. */
+function SingerKeys({ song, singers, onChanged }: { song: Song; singers: Musician[]; onChanged: () => void }) {
+  const [adding, setAdding] = useState(false)
+  const [pending, setPending] = useState<Musician | null>(null)
+  const without = singers.filter((m) => !song.singerKeys.some((k) => k.userId === m.id))
+
+  const save = async (userId: number, name: string, key: string | null) => {
+    try {
+      await api.put(`/api/admin/songs/${song.id}/singer-keys/${userId}`, { key })
+      toast.success(key ? `${name}: ${song.title} em ${key}.` : `Tom de ${name} removido.`)
+      onChanged()
+    } catch (err) {
+      toast.error(errorMessage(err))
+    }
+  }
+
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-1.5">
+      <span className="mr-1 flex items-center gap-1 text-xs font-semibold text-slate-500"><Mic className="size-3.5" /> Tons</span>
+      {song.singerKeys.length === 0 && !pending && <span className="text-xs text-slate-400">Nenhum cantor com tom definido.</span>}
+      {song.singerKeys.map((k) => (
+        <SingerKeyChip key={k.userId} name={k.fullName.split(' ')[0]} value={k.key} onKeyChange={(key) => save(k.userId, k.fullName, key)} />
+      ))}
+      {pending && (
+        <SingerKeyChip
+          name={pending.fullName.split(' ')[0]}
+          value={null}
+          defaultOpen
+          onClose={() => setPending(null)}
+          onKeyChange={(key) => key && save(pending.id, pending.fullName, key)}
+        />
+      )}
+      {without.length > 0 && (
+        <span className="relative">
+          <button type="button" onClick={() => setAdding((v) => !v)} className="inline-flex h-9 items-center gap-1 rounded-full border border-dashed border-slate-300 px-3 text-xs font-semibold text-slate-500 hover:border-navy-500 hover:text-navy-900">
+            <Plus className="size-3.5" /> Tom de cantor
+          </button>
+          <AnimatePresence>
+            {adding && (
+              <motion.div
+                initial={{ opacity: 0, y: -4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.15 }}
+                className="absolute top-full left-0 z-30 mt-1.5 max-h-60 w-52 overflow-y-auto rounded-xl bg-white p-1.5 shadow-(--shadow-pop)"
+                onMouseLeave={() => setAdding(false)}
+              >
+                {without.map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => {
+                      setPending(m)
+                      setAdding(false)
+                    }}
+                    className="block w-full rounded-lg px-2.5 py-1.5 text-left text-sm text-slate-700 hover:bg-navy-50 hover:text-navy-900"
+                  >
+                    {m.fullName}
+                  </button>
+                ))}
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </span>
+      )}
+    </div>
   )
 }

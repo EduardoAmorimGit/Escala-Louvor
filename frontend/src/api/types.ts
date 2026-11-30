@@ -154,6 +154,7 @@ export interface Song {
   originalKey: string | null
   link: string | null
   notes: string | null
+  singerKeys: { userId: number; fullName: string; key: string }[]
 }
 
 export interface PersonRef {

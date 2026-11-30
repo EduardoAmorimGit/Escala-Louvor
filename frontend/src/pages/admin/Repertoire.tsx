@@ -1,9 +1,10 @@
-import { ArrowDown, ArrowUp, ExternalLink, ListMusic, Mic, Plus, Save, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, ExternalLink, ListMusic, Mic, Plus, Save, Trash2, X } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { api, errorMessage } from '../../api/client'
 import type { Musician, RepertoireItem, ScaleData, SingerKey, Song } from '../../api/types'
+import { SingerKeyChip } from '../../components/KeyPicker'
 import { Button, Chip, EmptyState, ErrorState, Input, Select, Spinner } from '../../components/ui'
 import { isUrl, linkLabel } from '../../lib/format'
 import { useApi } from '../../lib/useApi'
@@ -95,7 +96,7 @@ export function RepertoireEditor({ serviceId, scaleVersion, onSaved, onDirtyChan
       const saved = await api.put<RepertoireItem[]>(`/api/admin/services/${serviceId}/repertoire`, {
         items: rows.map((r) => ({
           songId: r.songId,
-          key: r.singers.length ? null : r.songKey,
+          key: null,
           link: r.link,
           notes: r.notes,
           vocalists: r.singers.map((s) => ({ userId: s.userId, key: s.key })),
@@ -151,7 +152,7 @@ export function RepertoireEditor({ serviceId, scaleVersion, onSaved, onDirtyChan
                       <div className="flex flex-wrap items-start justify-between gap-2">
                         <div>
                           <p className="font-bold text-navy-900">{song?.title ?? 'Música removida'}</p>
-                          <p className="text-sm text-slate-500">{song?.artist ?? ''}{song?.originalKey ? ` · Tom original ${song.originalKey}` : ''}</p>
+                          <p className="text-sm text-slate-500">{song?.artist ?? ''}{song?.originalKey ? ` · Original em ${song.originalKey}` : ''}</p>
                         </div>
                         <div className="flex gap-1">
                           <Button size="sm" variant="ghost" disabled={index === 0} onClick={() => move(index, -1)} aria-label="Subir"><ArrowUp className="size-4" /></Button>
@@ -160,57 +161,38 @@ export function RepertoireEditor({ serviceId, scaleVersion, onSaved, onDirtyChan
                         </div>
                       </div>
                       <div>
-                        <p className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-slate-500"><Mic className="size-3.5" /> Quem canta e em qual tom</p>
-                        <div className="flex flex-wrap gap-1.5">
+                        <p className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-slate-500"><Mic className="size-3.5" /> Quem canta</p>
+                        <div className="flex flex-wrap items-center gap-1.5">
                           {vocalOptions.length === 0 && <span className="text-sm text-slate-400">Nenhum músico ativo tem Vocal nas habilidades.</span>}
                           {vocalOptions.map((v) => {
-                            const on = r.singers.some((x) => x.userId === v.id)
-                            const toggle = () =>
-                              update(r.key, {
-                                singers: on
-                                  ? r.singers.filter((x) => x.userId !== v.id)
-                                  : [...r.singers, { userId: v.id, key: rememberedKeys.get(`${r.songId}:${v.id}`) ?? song?.originalKey ?? '' }],
-                              })
+                            const chosen = r.singers.find((x) => x.userId === v.id)
+                            const add = () => update(r.key, { singers: [...r.singers, { userId: v.id, key: rememberedKeys.get(`${r.songId}:${v.id}`) ?? '' }] })
+                            const removeSinger = () => update(r.key, { singers: r.singers.filter((x) => x.userId !== v.id) })
+                            if (chosen) {
+                              return (
+                                <span key={v.id} className="inline-flex items-center">
+                                  <SingerKeyChip
+                                    name={shortName(v.fullName)}
+                                    value={chosen.key}
+                                    highlight
+                                    onKeyChange={(k) => update(r.key, { singers: r.singers.map((x) => (x.userId === v.id ? { ...x, key: k ?? '' } : x)) })}
+                                  />
+                                  <button type="button" onClick={removeSinger} className="-ml-1 grid size-6 place-items-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-red-600" aria-label={`Tirar ${v.fullName} desta música`}>
+                                    <X className="size-3.5" />
+                                  </button>
+                                </span>
+                              )
+                            }
                             return (
-                              <Chip key={v.id} selected={on} onClick={toggle}>
-                                {shortName(v.fullName)}
-                                {scaledVocal.has(v.id) && <span className={on ? 'text-gold-300' : 'text-gold-600'} title="Escalado no vocal deste culto">•</span>}
+                              <Chip key={v.id} selected={false} onClick={add}>
+                                <Plus className="size-3.5" aria-hidden /> {shortName(v.fullName)}
+                                {scaledVocal.has(v.id) && <span className="text-gold-600" title="Escalado no vocal deste culto">•</span>}
                               </Chip>
                             )
                           })}
                         </div>
-                        {r.singers.length > 0 && (
-                          <div className="mt-2.5 grid gap-2 sm:grid-cols-2">
-                            {r.singers.map((sg) => {
-                              const person = vocalists.data?.find((v) => v.id === sg.userId)
-                              const last = rememberedKeys.get(`${r.songId}:${sg.userId}`)
-                              return (
-                                <div key={sg.userId} className="flex items-center gap-2 rounded-xl bg-gold-50/70 px-3 py-2 ring-1 ring-gold-100">
-                                  <Mic className="size-4 shrink-0 text-gold-600" />
-                                  <div className="min-w-0 flex-1">
-                                    <p className="truncate text-sm font-semibold text-navy-900">{person?.fullName ?? 'Cantor'}</p>
-                                    <p className="text-[11px] text-slate-500">{last ? `Último tom: ${last}` : 'Primeira vez nesta música'}</p>
-                                  </div>
-                                  <div className="w-20 shrink-0">
-                                  <Input
-                                    value={sg.key}
-                                    onChange={(e) => update(r.key, { singers: r.singers.map((x) => (x.userId === sg.userId ? { ...x, key: e.target.value } : x)) })}
-                                    placeholder={song?.originalKey ?? 'Tom'}
-                                    maxLength={10}
-                                    aria-label={`Tom de ${person?.fullName ?? 'cantor'}`}
-                                    className="h-9 text-center font-semibold"
-                                  />
-                                  </div>
-                                </div>
-                              )
-                            })}
-                          </div>
-                        )}
                       </div>
-                      <div className={r.singers.length ? 'grid gap-2 sm:grid-cols-2' : 'grid gap-2 sm:grid-cols-[110px_1fr_1fr]'}>
-                        {r.singers.length === 0 && (
-                          <Input value={r.songKey} onChange={(e) => update(r.key, { songKey: e.target.value })} placeholder={song?.originalKey ? `Tom ${song.originalKey}` : 'Tom'} maxLength={10} aria-label="Tom (sem cantor)" title="Tom da música quando ninguém canta" className="h-10" />
-                        )}
+                      <div className="grid gap-2 sm:grid-cols-2">
                         <div className="relative">
                           <Input value={r.link} onChange={(e) => update(r.key, { link: e.target.value })} placeholder={song?.link ? 'Link da música (padrão)' : 'Link de referência'} aria-label="Link" className={r.link || song?.link ? 'h-10 pr-9' : 'h-10'} />
                           {(r.link || song?.link) && isUrl(r.link || song?.link || '') && (
