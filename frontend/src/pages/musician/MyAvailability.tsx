@@ -1,0 +1,171 @@
+import { CalendarCheck2, Check, CheckCircle2, Lock } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import { toast } from 'sonner'
+import { api, errorMessage } from '../../api/client'
+import type { MyMonthAvailability, OpenMonth } from '../../api/types'
+import { Badge, Button, Card, EmptyState, ErrorState, PageHeader, Spinner, cx } from '../../components/ui'
+import { monthLabel, shortDate, time } from '../../lib/format'
+import { useApi } from '../../lib/useApi'
+
+export default function MyAvailability() {
+  const [params, setParams] = useSearchParams()
+  const months = useApi<OpenMonth[]>('/api/me/availability/months')
+  const year = Number(params.get('ano')) || months.data?.[0]?.year
+  const month = Number(params.get('mes')) || months.data?.[0]?.month
+  const path = year && month ? `/api/me/availability/${year}/${month}` : null
+  const { data, setData, error, loading, reload } = useApi<MyMonthAvailability>(path)
+  const [selected, setSelected] = useState<Set<number>>(new Set())
+  const [saving, setSaving] = useState(false)
+  const [justSaved, setJustSaved] = useState(false)
+
+  useEffect(() => {
+    if (!data) return
+    setSelected(new Set(data.services.filter((s) => s.available).map((s) => s.serviceId)))
+    setJustSaved(false)
+  }, [data])
+
+  const dirty = useMemo(() => {
+    if (!data) return false
+    const original = new Set(data.services.filter((s) => s.available).map((s) => s.serviceId))
+    return !data.responded || original.size !== selected.size || [...selected].some((id) => !original.has(id))
+  }, [data, selected])
+
+  if (months.loading) return <Spinner />
+  if (months.error) return <ErrorState message={months.error} onRetry={months.reload} />
+
+  if (!path) {
+    return (
+      <>
+        <PageHeader title="Minha disponibilidade" />
+        <Card>
+          <EmptyState icon={<CalendarCheck2 className="size-5" />} title="Nenhum período de disponibilidade aberto" description="Quando o administrador abrir o preenchimento do próximo mês, os cultos aparecerão aqui." />
+        </Card>
+      </>
+    )
+  }
+
+  const toggle = (id: number) => {
+    const next = new Set(selected)
+    if (next.has(id)) next.delete(id)
+    else next.add(id)
+    setSelected(next)
+    setJustSaved(false)
+  }
+
+  const save = async () => {
+    if (!year || !month) return
+    setSaving(true)
+    try {
+      const saved = await api.put<MyMonthAvailability>(`/api/me/availability/${year}/${month}`, { availableServiceIds: [...selected] })
+      setData(saved)
+      setJustSaved(true)
+      toast.success('Disponibilidade registrada com sucesso.')
+    } catch (err) {
+      toast.error(errorMessage(err))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const open = data?.open ?? false
+
+  return (
+    <>
+      <PageHeader
+        title="Minha disponibilidade"
+        description="Marque os cultos em que você poderá servir. Os demais ficarão registrados como indisponíveis."
+        actions={
+          (months.data?.length ?? 0) > 1 && (
+            <div className="flex gap-1 rounded-lg bg-white p-1 shadow-sm ring-1 ring-slate-200">
+              {months.data!.map((m) => (
+                <button
+                  key={`${m.year}-${m.month}`}
+                  onClick={() => setParams({ ano: String(m.year), mes: String(m.month) })}
+                  className={cx('rounded-md px-3 py-1.5 text-sm font-medium', m.year === year && m.month === month ? 'bg-navy-900 text-white' : 'text-slate-600 hover:bg-slate-100')}
+                >
+                  {monthLabel(m.year, m.month)}
+                </button>
+              ))}
+            </div>
+          )
+        }
+      />
+
+      {loading && !data ? (
+        <Spinner />
+      ) : error ? (
+        <ErrorState message={error} onRetry={reload} />
+      ) : data ? (
+        <Card className="overflow-hidden">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
+            <div>
+              <h2 className="font-display text-xl font-semibold text-navy-900">Disponibilidade — {monthLabel(data.year, data.month)}</h2>
+              <p className="mt-0.5 text-sm text-slate-500">
+                {selected.size} de {data.services.length} cultos selecionados
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              {!open ? (
+                <Badge tone="red"><Lock className="size-3" /> Prazo encerrado</Badge>
+              ) : data.responded ? (
+                <Badge tone="green">Respondido</Badge>
+              ) : (
+                <Badge tone="amber">Aguardando sua resposta</Badge>
+              )}
+            </div>
+          </div>
+
+          {open && (
+            <div className="flex gap-2 border-b border-slate-100 bg-slate-50/60 px-5 py-2.5">
+              <Button size="sm" variant="ghost" onClick={() => setSelected(new Set(data.services.map((s) => s.serviceId)))}>Marcar todos</Button>
+              <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>Limpar</Button>
+            </div>
+          )}
+
+          {data.services.length === 0 ? (
+            <EmptyState title="Nenhum culto ativo neste mês" />
+          ) : (
+            <ul className="divide-y divide-slate-100">
+              {data.services.map((s) => {
+                const checked = selected.has(s.serviceId)
+                return (
+                  <li key={s.serviceId}>
+                    <label className={cx('flex cursor-pointer items-center gap-4 px-5 py-3.5 transition-colors', open ? 'hover:bg-slate-50' : 'cursor-default', checked && 'bg-emerald-50/40')}>
+                      <input type="checkbox" className="peer sr-only" checked={checked} disabled={!open} onChange={() => toggle(s.serviceId)} />
+                      <span className={cx('grid size-6 shrink-0 place-items-center rounded-md ring-1 ring-inset transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-navy-600', checked ? 'bg-emerald-600 text-white ring-emerald-600' : 'bg-white ring-slate-300')}>
+                        {checked && <Check className="size-4" strokeWidth={3} />}
+                      </span>
+                      <span className="tabular w-14 shrink-0 font-semibold text-navy-900">{shortDate(s.date)}</span>
+                      <span className="tabular w-12 shrink-0 text-sm text-slate-600">{time(s.time)}</span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block font-medium text-slate-800">{s.dayLabel}</span>
+                        <span className="block truncate text-xs text-slate-500">{s.description}</span>
+                      </span>
+                      <span className="hidden text-sm sm:block">
+                        {checked ? <span className="font-medium text-emerald-700">Disponível</span> : data.responded || !open ? <span className="text-slate-400">Indisponível</span> : null}
+                      </span>
+                    </label>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+
+          {open && data.services.length > 0 && (
+            <div className="sticky bottom-0 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 bg-white/95 px-5 py-3 backdrop-blur">
+              {justSaved ? (
+                <p className="flex items-center gap-2 text-sm font-medium text-emerald-700"><CheckCircle2 className="size-4" /> Suas respostas foram registradas.</p>
+              ) : dirty ? (
+                <p className="text-sm text-amber-700">Você tem alterações não salvas.</p>
+              ) : (
+                <p className="text-sm text-slate-500">Você pode alterar enquanto o prazo estiver aberto.</p>
+              )}
+              <Button onClick={save} loading={saving} variant="primary">Salvar disponibilidade</Button>
+            </div>
+          )}
+        </Card>
+      ) : null}
+    </>
+  )
+}
