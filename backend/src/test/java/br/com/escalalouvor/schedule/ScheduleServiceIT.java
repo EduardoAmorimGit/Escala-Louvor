@@ -102,6 +102,23 @@ class ScheduleServiceIT extends IntegrationTest {
     }
 
     @Test
+    void mesFechadoMostraSoAsRespostasDoMusico() {
+        List<ServiceResponse> services = scheduleService.generate(2031, 8).month().services();
+        User musician = musician("Leitor", false, List.of());
+        assertThat(availabilityService.myMonth(musician.getId(), 2031, 8).services()).isEmpty();
+
+        scheduleService.setAvailabilityOpen(2031, 8, true);
+        availabilityService.save(musician.getId(), 2031, 8, List.of(services.get(0).id()));
+        scheduleService.setAvailabilityOpen(2031, 8, false);
+
+        MyMonthAvailability closed = availabilityService.myMonth(musician.getId(), 2031, 8);
+        assertThat(closed.open()).isFalse();
+        assertThat(closed.services()).hasSize(services.size());
+        User late = musician("Atrasado Fechado", false, List.of());
+        assertThat(availabilityService.myMonth(late.getId(), 2031, 8).services()).isEmpty();
+    }
+
+    @Test
     void periodoFechadoNaoAceitaAlteracoes() {
         List<ServiceResponse> services = scheduleService.generate(2031, 7).month().services();
         User musician = musician("Atrasado", false, List.of());

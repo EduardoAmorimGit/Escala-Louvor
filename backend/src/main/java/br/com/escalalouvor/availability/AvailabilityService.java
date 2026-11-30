@@ -78,7 +78,9 @@ public class AvailabilityService {
         }
         List<WorshipService> active = services.findActiveByMonth(schedule.getId());
         Map<Long, Availability> answers = answersOf(userId, active);
+        boolean open = schedule.isAvailabilityOpen();
         List<MyServiceAvailability> rows = active.stream()
+                .filter(s -> open || answers.containsKey(s.getId()))
                 .map(s -> {
                     Availability answer = answers.get(s.getId());
                     return new MyServiceAvailability(s.getId(), s.getServiceDate(), s.getStartTime(),

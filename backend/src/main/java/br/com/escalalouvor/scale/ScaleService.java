@@ -51,7 +51,7 @@ public class ScaleService {
                 .collect(Collectors.toMap(MusicianAvailability::id, MusicianAvailability::status));
         List<AssignmentResponse> current = assignments.findByService(serviceId).stream()
                 .map(a -> new AssignmentResponse(a.getId(), a.getUser().getId(), a.getUser().getFullName(),
-                        a.getInstrument().getId(), functionName(a),
+                        a.getInstrument().getId(), functionName(a), a.isVocal(), a.getUser().isActive(),
                         statuses.getOrDefault(a.getUser().getId(), AvailabilityStatus.PENDING)))
                 .toList();
         return new ScaleResponse(scheduleService.toResponse(service), current, candidates);
@@ -77,10 +77,17 @@ public class ScaleService {
             throw ApiException.badRequest("Adicione pelo menos um integrante antes de publicar a escala.");
         }
 
-        Map<Long, User> musicians = loadMusicians(requested);
+        List<ScaleAssignment> current = assignments.findByService(serviceId);
+        Set<Long> currentUsers = current.stream().map(a -> a.getUser().getId()).collect(Collectors.toSet());
+        Set<String> currentPairs = current.stream()
+                .map(a -> a.getUser().getId() + ":" + a.getInstrument().getId()).collect(Collectors.toSet());
+        Map<Long, User> musicians = loadMusicians(requested, currentUsers);
         Map<Long, Instrument> instrumentCache = new HashMap<>();
         for (AssignmentRequest r : requested) {
-            instrumentCache.computeIfAbsent(r.instrumentId(), instrumentService::get);
+            Instrument instrument = instrumentCache.computeIfAbsent(r.instrumentId(), instrumentService::get);
+            if (!instrument.isActive() && !currentPairs.contains(r.userId() + ":" + r.instrumentId())) {
+                throw ApiException.badRequest("O instrumento " + instrument.getName() + " está desativado.");
+            }
         }
         Set<Long> withInstrument = new HashSet<>();
         for (AssignmentRequest r : requested) {
@@ -127,7 +134,8 @@ public class ScaleService {
         return assignment.getInstrument().getName();
     }
 
-    private Map<Long, User> loadMusicians(List<AssignmentRequest> requested) {
+    /** Músicos da escala; quem foi desativado só é aceito se já estava escalado neste culto. */
+    private Map<Long, User> loadMusicians(List<AssignmentRequest> requested, Set<Long> alreadyAssigned) {
         Set<Long> ids = requested.stream().map(AssignmentRequest::userId).collect(Collectors.toSet());
         Map<Long, User> found = users.findAllById(ids).stream()
                 .collect(Collectors.toMap(User::getId, Function.identity()));
@@ -136,7 +144,7 @@ public class ScaleService {
             if (user == null || user.getRole() != Role.MUSICIAN) {
                 throw ApiException.badRequest("Músico não encontrado.");
             }
-            if (!user.isActive()) {
+            if (!user.isActive() && !alreadyAssigned.contains(id)) {
                 throw ApiException.badRequest(user.getFullName() + " está com o cadastro desativado.");
             }
         }

@@ -69,6 +69,26 @@ class ScaleServiceIT extends IntegrationTest {
     }
 
     @Test
+    void musicoDesativadoDepoisDeEscaladoNaoTravaAEdicao() {
+        ServiceResponse service = scheduleService.generate(2032, 4).month().services().get(0);
+        User ana = musician("Ana Desativada", true, List.of());
+        User bia = musician("Bia Ativa", true, List.of());
+        scaleService.save(service.id(), List.of(new AssignmentRequest(ana.getId(), vocal())), ScaleStatus.DRAFT);
+        musicianService.setActive(ana.getId(), false);
+
+        ScaleResponse saved = scaleService.save(service.id(), List.of(new AssignmentRequest(ana.getId(), vocal()),
+                new AssignmentRequest(bia.getId(), vocal())), ScaleStatus.DRAFT);
+        assertThat(saved.assignments()).hasSize(2);
+        assertThat(saved.assignments().get(0).userActive()).isFalse();
+        assertThat(saved.assignments().get(0).vocal()).isTrue();
+
+        // Mas não dá para escalar um desativado em outro culto.
+        ServiceResponse other = scheduleService.generate(2032, 4).month().services().get(1);
+        assertThatThrownBy(() -> scaleService.save(other.id(), List.of(new AssignmentRequest(ana.getId(), vocal())),
+                ScaleStatus.DRAFT)).isInstanceOf(ApiException.class);
+    }
+
+    @Test
     void naoPublicaEscalaVazia() {
         ServiceResponse service = scheduleService.generate(2032, 2).month().services().get(0);
         assertThatThrownBy(() -> scaleService.save(service.id(), List.of(), ScaleStatus.PUBLISHED))

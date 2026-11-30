@@ -5,6 +5,7 @@ import br.com.escalalouvor.repertoire.RepertoireService;
 import br.com.escalalouvor.repertoire.ServiceSongRepository;
 import br.com.escalalouvor.scale.ServiceDetailDtos.MyScaleEntry;
 import br.com.escalalouvor.scale.ServiceDetailDtos.ServiceDetail;
+import br.com.escalalouvor.scale.ServiceDetailDtos.FunctionRef;
 import br.com.escalalouvor.scale.ServiceDetailDtos.TeamMember;
 import br.com.escalalouvor.schedule.ScheduleService;
 import br.com.escalalouvor.schedule.WorshipService;
@@ -76,7 +77,8 @@ public class ServiceDetailService {
         for (ScaleAssignment a : assignments.findByService(service.getId())) {
             String function = ScaleService.functionName(a);
             team.computeIfAbsent(a.getUser().getId(),
-                    id -> new TeamMember(id, a.getUser().getFullName(), new ArrayList<>())).functions().add(function);
+                    id -> new TeamMember(id, a.getUser().getFullName(), new ArrayList<>()))
+                    .functions().add(new FunctionRef(function, a.isVocal()));
             if (a.getUser().getId().equals(viewerId)) {
                 myFunctions.add(function);
             }
