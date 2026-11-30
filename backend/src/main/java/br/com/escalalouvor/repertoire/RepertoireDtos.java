@@ -26,6 +26,8 @@ public final class RepertoireDtos {
     }
 
     public record SaveRepertoireRequest(
-            @NotNull(message = "Informe as músicas do repertório.") List<@Valid RepertoireItemRequest> items) {
+            @NotNull(message = "Informe as músicas do repertório.")
+            @Size(max = 40, message = "Repertório com músicas demais.")
+            List<@NotNull(message = "Música inválida.") @Valid RepertoireItemRequest> items) {
     }
 }

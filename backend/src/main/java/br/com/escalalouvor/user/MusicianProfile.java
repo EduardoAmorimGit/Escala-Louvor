@@ -27,9 +27,6 @@ public class MusicianProfile {
     @JoinColumn(name = "user_id", nullable = false, unique = true)
     private User user;
 
-    @Column(name = "sings_vocal", nullable = false)
-    private boolean singsVocal;
-
     @Column(length = 30)
     private String phone;
 
@@ -48,8 +45,8 @@ public class MusicianProfile {
 
     public Long getId() { return id; }
     public User getUser() { return user; }
-    public boolean isSingsVocal() { return singsVocal; }
-    public void setSingsVocal(boolean singsVocal) { this.singsVocal = singsVocal; }
+    /** Participa do vocal = possui o instrumento Vocal. */
+    public boolean isSingsVocal() { return instruments.stream().anyMatch(Instrument::isVocal); }
     public String getPhone() { return phone; }
     public void setPhone(String phone) { this.phone = phone; }
     public Set<Instrument> getInstruments() { return instruments; }

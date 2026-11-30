@@ -1,0 +1,204 @@
+import { ArrowDown, ArrowUp, ExternalLink, ListMusic, Mic, Plus, Save, Trash2 } from 'lucide-react'
+import { AnimatePresence, motion } from 'motion/react'
+import { useEffect, useMemo, useState } from 'react'
+import { toast } from 'sonner'
+import { api, errorMessage } from '../../api/client'
+import type { Musician, RepertoireItem, ScaleData, Song } from '../../api/types'
+import { Button, Chip, EmptyState, ErrorState, Input, Select, Spinner } from '../../components/ui'
+import { isUrl, linkLabel } from '../../lib/format'
+import { useApi } from '../../lib/useApi'
+import { SongForm } from './Songs'
+
+interface Row {
+  key: string
+  songId: number
+  songKey: string
+  link: string
+  notes: string
+  vocalistIds: number[]
+}
+
+let seq = 0
+const rowKey = () => `r${++seq}`
+
+/** Repertório de um culto (usado na tela Escala e repertório). */
+export function RepertoireEditor({ serviceId, scaleVersion, onSaved, onDirtyChange }: { serviceId: number; scaleVersion: number; onSaved: () => void; onDirtyChange?: (dirty: boolean) => void }) {
+  const repertoire = useApi<RepertoireItem[]>(`/api/admin/services/${serviceId}/repertoire`)
+  const scale = useApi<ScaleData>(`/api/admin/services/${serviceId}/scale?v=${scaleVersion}`)
+  const songs = useApi<Song[]>('/api/admin/songs')
+  const vocalists = useApi<Musician[]>('/api/admin/musicians?vocal=true&active=true')
+  const [rows, setRows] = useState<Row[]>([])
+  const [toAdd, setToAdd] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [creating, setCreating] = useState(false)
+  const [dirty, setDirty] = useState(false)
+
+  useEffect(() => {
+    if (!repertoire.data) return
+    // Reaproveita as chaves das linhas que continuam iguais: após salvar, nada "sai e entra" de novo.
+    setRows((prev) =>
+      repertoire.data!.map((r, i) => {
+        const song = songs.data?.find((x) => x.id === r.songId)
+        return {
+          key: prev[i]?.songId === r.songId ? prev[i].key : rowKey(),
+          songId: r.songId,
+          // Campos vazios = usa o tom e o link cadastrados na música.
+          songKey: r.key && r.key !== r.originalKey ? r.key : '',
+          link: r.link && r.link !== song?.link ? r.link : '',
+          notes: r.notes ?? '',
+          vocalistIds: r.vocalists.map((v) => v.id),
+        }
+      }),
+    )
+    setDirty(false)
+  }, [repertoire.data, songs.data])
+
+  useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange])
+
+  const songMap = useMemo(() => new Map(songs.data?.map((s) => [s.id, s]) ?? []), [songs.data])
+  // Quem está escalado no vocal deste culto aparece primeiro.
+  const scaledVocal = useMemo(() => new Set(scale.data?.assignments.filter((a) => a.vocal).map((a) => a.userId) ?? []), [scale.data])
+  const vocalOptions = useMemo(
+    () => [...(vocalists.data ?? [])].sort((a, b) => Number(scaledVocal.has(b.id)) - Number(scaledVocal.has(a.id)) || a.fullName.localeCompare(b.fullName)),
+    [vocalists.data, scaledVocal],
+  )
+
+  if ((repertoire.loading && !repertoire.data) || (songs.loading && !songs.data)) return <div className="p-5"><Spinner rows={3} /></div>
+  if (repertoire.error) return <div className="p-5"><ErrorState message={repertoire.error} onRetry={repertoire.reload} /></div>
+
+  const update = (key: string, patch: Partial<Row>) => {
+    setRows(rows.map((r) => (r.key === key ? { ...r, ...patch } : r)))
+    setDirty(true)
+  }
+  const move = (index: number, delta: number) => {
+    const next = [...rows]
+    const [row] = next.splice(index, 1)
+    next.splice(index + delta, 0, row)
+    setRows(next)
+    setDirty(true)
+  }
+  const addSong = (song: Song) => {
+    setRows([...rows, { key: rowKey(), songId: song.id, songKey: '', link: '', notes: '', vocalistIds: [] }])
+    setToAdd('')
+    setDirty(true)
+  }
+
+  const save = async () => {
+    const bad = rows.find((r) => r.link.trim() && !isUrl(r.link))
+    if (bad) return toast.error(`Link inválido em “${songMap.get(bad.songId)?.title}”. Use http:// ou https://`)
+    setSaving(true)
+    try {
+      const saved = await api.put<RepertoireItem[]>(`/api/admin/services/${serviceId}/repertoire`, {
+        items: rows.map((r) => ({ songId: r.songId, key: r.songKey, link: r.link, notes: r.notes, vocalistIds: r.vocalistIds })),
+      })
+      repertoire.setData(saved)
+      onSaved()
+      toast.success('Repertório salvo.')
+    } catch (err) {
+      toast.error(errorMessage(err))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const shortName = (name: string) => {
+    const parts = name.split(' ')
+    return parts.length > 1 ? `${parts[0]} ${parts[parts.length - 1][0]}.` : name
+  }
+
+  return (
+    <>
+      <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 bg-slate-50/60 px-5 py-3">
+        <Select value={toAdd} onChange={(e) => setToAdd(e.target.value)} className="h-10 max-w-xs" aria-label="Música para adicionar">
+          <option value="">Escolha uma música do banco</option>
+          {songs.data?.map((s) => <option key={s.id} value={s.id}>{s.title}{s.artist ? ` — ${s.artist}` : ''}</option>)}
+        </Select>
+        <Button variant="secondary" disabled={!toAdd} onClick={() => { const s = songMap.get(Number(toAdd)); if (s) addSong(s) }}><Plus className="size-4" /> Adicionar</Button>
+        <Button variant="ghost" onClick={() => setCreating(true)}>Nova música</Button>
+      </div>
+
+      {rows.length === 0 ? (
+        <EmptyState icon={<ListMusic className="size-5" />} title="Nenhuma música ainda" description={songs.data?.length ? 'Escolha uma música acima para começar.' : 'Cadastre a primeira música em “Nova música”.'} />
+      ) : (
+        <ol className="divide-y divide-slate-100">
+          <AnimatePresence initial={false}>
+            {rows.map((r, index) => {
+              const song = songMap.get(r.songId)
+              return (
+                <motion.li
+                  key={r.key}
+                  layout
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, x: -16, transition: { duration: 0.18 } }}
+                  transition={{ type: 'spring', stiffness: 420, damping: 38 }}
+                  className="bg-white px-5 py-4"
+                >
+                  <div className="flex items-start gap-3">
+                    <span className="tabular w-6 pt-0.5 text-xl font-extrabold text-gold-500">{index + 1}</span>
+                    <div className="min-w-0 flex-1 space-y-3">
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div>
+                          <p className="font-bold text-navy-900">{song?.title ?? 'Música removida'}</p>
+                          <p className="text-sm text-slate-500">{song?.artist ?? ''}{song?.originalKey ? ` · Tom original ${song.originalKey}` : ''}</p>
+                        </div>
+                        <div className="flex gap-1">
+                          <Button size="sm" variant="ghost" disabled={index === 0} onClick={() => move(index, -1)} aria-label="Subir"><ArrowUp className="size-4" /></Button>
+                          <Button size="sm" variant="ghost" disabled={index === rows.length - 1} onClick={() => move(index, 1)} aria-label="Descer"><ArrowDown className="size-4" /></Button>
+                          <Button size="sm" variant="ghost" onClick={() => { setRows(rows.filter((x) => x.key !== r.key)); setDirty(true) }} aria-label="Remover"><Trash2 className="size-4 text-red-600" /></Button>
+                        </div>
+                      </div>
+                      <div className="grid gap-2 sm:grid-cols-[90px_1fr_1fr]">
+                        <Input value={r.songKey} onChange={(e) => update(r.key, { songKey: e.target.value })} placeholder={song?.originalKey ? `Tom ${song.originalKey}` : 'Tom'} maxLength={10} aria-label="Tom" className="h-10" />
+                        <div className="relative">
+                          <Input value={r.link} onChange={(e) => update(r.key, { link: e.target.value })} placeholder={song?.link ? 'Link da música (padrão)' : 'Link de referência'} aria-label="Link" className={r.link || song?.link ? 'h-10 pr-9' : 'h-10'} />
+                          {(r.link || song?.link) && isUrl(r.link || song?.link || '') && (
+                            <a href={r.link || song?.link || ''} target="_blank" rel="noreferrer" className="absolute top-1/2 right-2.5 -translate-y-1/2 text-navy-600" title={linkLabel(r.link || song?.link || '')}><ExternalLink className="size-4" /></a>
+                          )}
+                        </div>
+                        <Input value={r.notes} onChange={(e) => update(r.key, { notes: e.target.value })} placeholder="Observações" maxLength={500} aria-label="Observações" className="h-10" />
+                      </div>
+                      <div>
+                        <p className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-slate-500"><Mic className="size-3.5" /> Quem canta</p>
+                        <div className="flex flex-wrap gap-1.5">
+                          {vocalOptions.length === 0 && <span className="text-sm text-slate-400">Nenhum músico ativo tem Vocal nas habilidades.</span>}
+                          {vocalOptions.map((v) => {
+                            const on = r.vocalistIds.includes(v.id)
+                            return (
+                              <Chip key={v.id} selected={on} onClick={() => update(r.key, { vocalistIds: on ? r.vocalistIds.filter((x) => x !== v.id) : [...r.vocalistIds, v.id] })}>
+                                {shortName(v.fullName)}
+                                {scaledVocal.has(v.id) && <span className={on ? 'text-gold-300' : 'text-gold-600'} title="Escalado no vocal deste culto">•</span>}
+                              </Chip>
+                            )
+                          })}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </motion.li>
+              )
+            })}
+          </AnimatePresence>
+        </ol>
+      )}
+
+      <div className="sticky bottom-0 flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 bg-white/95 px-5 py-3 backdrop-blur">
+        {scaledVocal.size > 0 && <span className="mr-auto text-xs text-slate-500"><span className="text-gold-600">•</span> escalado no vocal deste culto</span>}
+        <AnimatePresence>{dirty && <motion.span initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="text-xs font-semibold text-amber-700">Alterações não salvas</motion.span>}</AnimatePresence>
+        <Button onClick={save} loading={saving} disabled={!dirty}><Save className="size-4" /> Salvar repertório</Button>
+      </div>
+
+      {creating && (
+        <SongForm
+          song={null}
+          onClose={() => setCreating(false)}
+          onSaved={async (s) => {
+            setCreating(false)
+            await songs.reload()
+            addSong(s)
+          }}
+        />
+      )}
+    </>
+  )
+}

@@ -9,7 +9,10 @@ public final class ServiceDetailDtos {
     private ServiceDetailDtos() {
     }
 
-    public record TeamMember(Long userId, String fullName, List<String> functions) {
+    public record FunctionRef(String name, boolean vocal) {
+    }
+
+    public record TeamMember(Long userId, String fullName, List<FunctionRef> functions) {
     }
 
     public record ServiceDetail(ServiceResponse service, List<TeamMember> team, List<RepertoireItem> repertoire,

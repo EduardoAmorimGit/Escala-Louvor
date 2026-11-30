@@ -13,7 +13,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
-/** Uma função na escala de um culto. Instrumento nulo = vocal. */
+/** Uma função (instrumento ou vocal) na escala de um culto. */
 @Entity
 @Table(name = "scale_assignments")
 public class ScaleAssignment {
@@ -30,8 +30,8 @@ public class ScaleAssignment {
     @JoinColumn(name = "user_id", nullable = false)
     private User user;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "instrument_id")
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "instrument_id", nullable = false)
     private Instrument instrument;
 
     @Column(nullable = false)
@@ -52,5 +52,5 @@ public class ScaleAssignment {
     public User getUser() { return user; }
     public Instrument getInstrument() { return instrument; }
     public int getPosition() { return position; }
-    public boolean isVocal() { return instrument == null; }
+    public boolean isVocal() { return instrument.isVocal(); }
 }
