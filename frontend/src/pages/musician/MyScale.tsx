@@ -17,7 +17,7 @@ export default function MyScale() {
         <ErrorState message={error} onRetry={reload} />
       ) : !data?.length ? (
         <Card>
-          <EmptyState icon={<ClipboardList className="size-5" />} title="Você ainda não foi escalado" description="As escalas aparecem aqui assim que o administrador as publica." />
+          <EmptyState icon={<ClipboardList className="size-5" />} title="Você ainda não foi escalado" description="As escalas aparecem aqui assim que o líder de louvor as publica." />
         </Card>
       ) : (
         <div className="stagger grid gap-4 sm:grid-cols-2">

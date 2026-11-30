@@ -1,10 +1,11 @@
-import { CalendarCheck2, Check, CheckCircle2, Lock } from 'lucide-react'
+import { ArrowRight, CalendarCheck2, Check, CheckCircle2, ClipboardList, Lock } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useMemo, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { api, errorMessage } from '../../api/client'
 import type { MyMonthAvailability, OpenMonth } from '../../api/types'
+import { DateBlock } from '../../components/shared'
 import { Badge, Button, Card, EmptyState, ErrorState, PageHeader, Spinner, cx } from '../../components/ui'
 import { monthLabel, plural, shortDate, time } from '../../lib/format'
 import { useApi } from '../../lib/useApi'
@@ -12,8 +13,10 @@ import { useApi } from '../../lib/useApi'
 export default function MyAvailability() {
   const [params, setParams] = useSearchParams()
   const months = useApi<OpenMonth[]>('/api/me/availability/months')
-  const year = Number(params.get('ano')) || months.data?.[0]?.year
-  const month = Number(params.get('mes')) || months.data?.[0]?.month
+  // Sem mês na URL, abre o primeiro mês com o período aberto.
+  const defaultMonth = months.data?.find((m) => m.open) ?? months.data?.[0]
+  const year = Number(params.get('ano')) || defaultMonth?.year
+  const month = Number(params.get('mes')) || defaultMonth?.month
   const path = year && month ? `/api/me/availability/${year}/${month}` : null
   const { data, setData, error, loading, reload } = useApi<MyMonthAvailability>(path)
   const [selected, setSelected] = useState<Set<number>>(new Set())
@@ -42,7 +45,7 @@ export default function MyAvailability() {
       <>
         <PageHeader title="Minha disponibilidade" />
         <Card>
-          <EmptyState icon={<CalendarCheck2 className="size-5" />} title="Nenhum período de disponibilidade aberto" description="Quando o administrador abrir o preenchimento do próximo mês, os cultos aparecerão aqui." />
+          <EmptyState icon={<CalendarCheck2 className="size-5" />} title="Nenhum período de disponibilidade aberto" description="Quando o líder de louvor abrir o preenchimento do próximo mês, os cultos aparecerão aqui." />
         </Card>
       </>
     )
@@ -77,7 +80,7 @@ export default function MyAvailability() {
     <>
       <PageHeader
         title="Minha disponibilidade"
-        description="Marque os cultos em que você poderá servir. Os demais ficarão registrados como indisponíveis."
+        description="Marque os cultos em que você poderá servir. Quando o período fecha, o mês mostra só os cultos em que você foi escalado."
         actions={
           (months.data?.length ?? 0) > 1 && (
             <div className="flex gap-1 rounded-lg bg-white p-1 shadow-sm ring-1 ring-slate-200">
@@ -87,7 +90,10 @@ export default function MyAvailability() {
                   onClick={() => setParams({ ano: String(m.year), mes: String(m.month) })}
                   className={cx('rounded-md px-3 py-1.5 text-sm font-medium', m.year === year && m.month === month ? 'bg-navy-900 text-white' : 'text-slate-600 hover:bg-slate-100')}
                 >
-                  {monthLabel(m.year, m.month)}
+                  <span className="flex items-center gap-1.5">
+                    {!m.open && <Lock className="size-3" aria-label="fechado" />}
+                    {monthLabel(m.year, m.month)}
+                  </span>
                 </button>
               ))}
             </div>
@@ -99,6 +105,8 @@ export default function MyAvailability() {
         <Spinner />
       ) : error ? (
         <ErrorState message={error} onRetry={reload} />
+      ) : data && !data.open ? (
+        <ClosedMonth data={data} />
       ) : data ? (
         <Card className="overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
@@ -172,5 +180,47 @@ export default function MyAvailability() {
         </Card>
       ) : null}
     </>
+  )
+}
+
+/** Mês com período fechado: mostra só os cultos em que o músico está escalado. */
+function ClosedMonth({ data }: { data: MyMonthAvailability }) {
+  return (
+    <Card className="overflow-hidden">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
+        <div>
+          <h2 className="text-xl font-extrabold text-navy-900">Sua escala — {monthLabel(data.year, data.month)}</h2>
+          <p className="mt-0.5 text-sm text-slate-500">
+            {data.services.length ? `Você foi escalado em ${plural(data.services.length, 'culto', 'cultos')}.` : 'Período de disponibilidade encerrado.'}
+          </p>
+        </div>
+        <Badge tone="slate"><Lock className="size-3" /> Escala fechada</Badge>
+      </div>
+      {data.services.length === 0 ? (
+        <EmptyState
+          icon={<ClipboardList className="size-5" />}
+          title={data.publishedScales === 0 ? 'A escala deste mês ainda está sendo montada' : 'Você não foi escalado neste mês'}
+          description={data.publishedScales === 0 ? 'Assim que o líder publicar, seus cultos aparecem aqui.' : 'Os cultos em que você servir aparecerão aqui.'}
+        />
+      ) : (
+        <ul className="stagger divide-y divide-slate-100">
+          {data.services.map((s) => (
+            <li key={s.serviceId}>
+              <Link to={`/app/cultos/${s.serviceId}`} className="group flex items-center gap-3 px-5 py-3.5 transition-colors hover:bg-slate-50">
+                <DateBlock date={s.date} />
+                <div className="min-w-0 flex-1">
+                  <p className="font-bold text-navy-900">{s.dayLabel} · {time(s.time)}</p>
+                  <p className="truncate text-sm text-slate-500">{s.description}</p>
+                </div>
+                <div className="hidden flex-wrap justify-end gap-1 sm:flex">
+                  {s.myFunctions.map((f) => <Badge key={f} tone="gold">{f}</Badge>)}
+                </div>
+                <ArrowRight className="size-4 text-slate-300 transition-transform group-hover:translate-x-0.5 group-hover:text-navy-600" />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
   )
 }

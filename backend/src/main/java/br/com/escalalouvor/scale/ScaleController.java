@@ -1,7 +1,9 @@
 package br.com.escalalouvor.scale;
 
 import br.com.escalalouvor.auth.CurrentUser;
+import br.com.escalalouvor.repertoire.RepertoireDtos.MyKeyRequest;
 import br.com.escalalouvor.repertoire.RepertoireDtos.RepertoireItem;
+import br.com.escalalouvor.repertoire.RepertoireDtos.SingerKey;
 import br.com.escalalouvor.repertoire.RepertoireDtos.SaveRepertoireRequest;
 import br.com.escalalouvor.repertoire.RepertoireService;
 import br.com.escalalouvor.scale.ScaleDtos.SaveScaleRequest;
@@ -65,6 +67,11 @@ public class ScaleController {
         return detailService.forAdmin(id);
     }
 
+    @GetMapping("/api/admin/singer-keys")
+    List<SingerKey> singerKeys() {
+        return repertoireService.singerKeys();
+    }
+
     // ----- Músico -----
 
     @GetMapping("/api/me/scales")
@@ -75,5 +82,15 @@ public class ScaleController {
     @GetMapping("/api/me/services/{id}")
     ServiceDetail myService(@PathVariable Long id) {
         return detailService.forMusician(id, currentUser.require().getId());
+    }
+
+    /** O cantor altera o próprio tom em uma música do culto em que está escalado. */
+    @PutMapping("/api/me/services/{id}/repertoire/{entryId}/key")
+    ServiceDetail changeMyKey(@PathVariable Long id, @PathVariable Long entryId,
+            @Valid @RequestBody MyKeyRequest request) {
+        Long userId = currentUser.require().getId();
+        detailService.forMusician(id, userId);
+        repertoireService.changeOwnKey(id, entryId, userId, request.key());
+        return detailService.forMusician(id, userId);
     }
 }

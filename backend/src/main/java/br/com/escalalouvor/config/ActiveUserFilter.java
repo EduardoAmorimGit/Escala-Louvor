@@ -48,7 +48,7 @@ public class ActiveUserFilter extends OncePerRequestFilter {
                 response.setCharacterEncoding("UTF-8");
                 response.setHeader(HttpHeaders.WWW_AUTHENTICATE, "Bearer");
                 objectMapper.writeValue(response.getOutputStream(), ApiError.of(HttpStatus.UNAUTHORIZED,
-                        "Sua conta está desativada. Procure o administrador."));
+                        "Sua conta está desativada. Procure o líder de louvor."));
                 return;
             }
         }

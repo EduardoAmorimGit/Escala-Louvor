@@ -65,7 +65,7 @@ export default function MusicianDashboard() {
               </Link>
             </div>
           ) : (
-            <div className="px-6 py-4 text-sm text-slate-500">Quando o administrador publicar uma escala com você, ela aparecerá aqui.</div>
+            <div className="px-6 py-4 text-sm text-slate-500">Quando o líder de louvor publicar uma escala com você, ela aparecerá aqui.</div>
           )}
         </Card></FadeIn>
 

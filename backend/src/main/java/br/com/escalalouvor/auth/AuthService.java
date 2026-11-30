@@ -49,7 +49,7 @@ public class AuthService {
             throw new ApiException(HttpStatus.UNAUTHORIZED, "E-mail ou senha incorretos.");
         }
         if (!user.isActive()) {
-            throw new ApiException(HttpStatus.FORBIDDEN, "Sua conta está desativada. Procure o administrador.");
+            throw new ApiException(HttpStatus.FORBIDDEN, "Sua conta está desativada. Procure o líder de louvor.");
         }
         return toResponse(user);
     }

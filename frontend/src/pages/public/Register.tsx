@@ -70,7 +70,7 @@ export default function Register() {
       <AuthShell title="Cadastro por convite" subtitle={invite.message}>
         <div className="flex gap-3 rounded-2xl bg-navy-50 p-4 text-sm text-navy-800 ring-1 ring-navy-100">
           <LinkIcon className="mt-0.5 size-4 shrink-0" />
-          <p>Peça ao administrador da banda o link de convite atualizado e abra-o neste navegador.</p>
+          <p>Peça ao líder de louvor o link de convite atualizado e abra-o neste navegador.</p>
         </div>
         <Link to="/login" className="mt-6 block">
           <Button variant="secondary" className="w-full">Já tenho acesso, quero entrar</Button>

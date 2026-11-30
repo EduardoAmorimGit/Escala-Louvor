@@ -2,9 +2,11 @@ package br.com.escalalouvor.repertoire;
 
 import br.com.escalalouvor.common.ApiException;
 import br.com.escalalouvor.common.Links;
-import br.com.escalalouvor.repertoire.RepertoireDtos.PersonRef;
 import br.com.escalalouvor.repertoire.RepertoireDtos.RepertoireItem;
 import br.com.escalalouvor.repertoire.RepertoireDtos.RepertoireItemRequest;
+import br.com.escalalouvor.repertoire.RepertoireDtos.SingerKey;
+import br.com.escalalouvor.repertoire.RepertoireDtos.VocalistRef;
+import br.com.escalalouvor.repertoire.RepertoireDtos.VocalistRequest;
 import br.com.escalalouvor.schedule.ScheduleService;
 import br.com.escalalouvor.schedule.WorshipService;
 import br.com.escalalouvor.song.Song;
@@ -13,9 +15,11 @@ import br.com.escalalouvor.user.MusicianProfile;
 import br.com.escalalouvor.user.MusicianProfileRepository;
 import br.com.escalalouvor.user.User;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -29,22 +33,67 @@ public class RepertoireService {
     private final SongRepository songs;
     private final MusicianProfileRepository profiles;
     private final ScheduleService scheduleService;
+    private final SingerSongKeyRepository singerKeys;
 
     public RepertoireService(ServiceSongRepository serviceSongs, SongRepository songs,
-            MusicianProfileRepository profiles, ScheduleService scheduleService) {
+            MusicianProfileRepository profiles, ScheduleService scheduleService, SingerSongKeyRepository singerKeys) {
         this.serviceSongs = serviceSongs;
         this.songs = songs;
         this.profiles = profiles;
         this.scheduleService = scheduleService;
+        this.singerKeys = singerKeys;
     }
 
     @Transactional(readOnly = true)
     public List<RepertoireItem> list(Long serviceId) {
         scheduleService.get(serviceId);
-        return serviceSongs.findByService(serviceId).stream().map(RepertoireService::toItem).toList();
+        return items(serviceId);
     }
 
-    /** Substitui o repertório: a ordem da lista define a ordem de execução. */
+    /** Repertório do culto com o tom de cada cantor vindo do banco de músicas. */
+    @Transactional(readOnly = true)
+    public List<RepertoireItem> items(Long serviceId) {
+        List<ServiceSong> entries = serviceSongs.findByService(serviceId);
+        Map<SingerSongKey.Id, String> bank = keyBook(entries.stream().map(e -> e.getSong().getId()).toList());
+        return entries.stream().map(e -> toItem(e, bank)).toList();
+    }
+
+    /** Tons de cada cantor nas músicas informadas ("banco de tons"). */
+    @Transactional(readOnly = true)
+    public Map<SingerSongKey.Id, String> keyBook(java.util.Collection<Long> songIds) {
+        if (songIds.isEmpty()) {
+            return Map.of();
+        }
+        return singerKeys.findBySongs(songIds).stream()
+                .collect(Collectors.toMap(SingerSongKey::getId, SingerSongKey::getSongKey));
+    }
+
+    /** O líder define (ou remove, com tom vazio) o tom de um cantor numa música. */
+    @Transactional
+    public void setSingerKey(Long songId, Long userId, String key) {
+        SingerSongKey.Id id = new SingerSongKey.Id(songId, userId);
+        String clean = blankToNull(key);
+        if (clean == null) {
+            singerKeys.findById(id).ifPresent(singerKeys::delete);
+            return;
+        }
+        Map<SingerSongKey.Id, SingerSongKey> known = new HashMap<>();
+        singerKeys.findById(id).ifPresent(k -> known.put(id, k));
+        remember(known, id, clean);
+    }
+
+    /** Últimos tons memorizados (para preencher o tom ao escolher um cantor). */
+    @Transactional(readOnly = true)
+    public List<SingerKey> singerKeys() {
+        return singerKeys.findAll().stream()
+                .map(k -> new SingerKey(k.getId().getSongId(), k.getId().getUserId(), k.getSongKey()))
+                .toList();
+    }
+
+    /**
+     * Substitui o repertório: a ordem da lista define a ordem de execução. O tom de cada cantor é
+     * memorizado para a próxima vez; sem tom informado, usa o último tom memorizado do cantor.
+     */
     @Transactional
     public List<RepertoireItem> save(Long serviceId, List<RepertoireItemRequest> items) {
         WorshipService service = scheduleService.get(serviceId);
@@ -53,51 +102,104 @@ public class RepertoireService {
         Map<Long, User> vocalists = profiles.findActiveWithDetails().stream()
                 .filter(MusicianProfile::isSingsVocal)
                 .collect(Collectors.toMap(p -> p.getUser().getId(), MusicianProfile::getUser));
-        // Quem já estava como vocalista neste culto continua aceito, mesmo se foi desativado depois.
+        // Quem já estava como cantor neste culto continua aceito, mesmo se foi desativado depois.
         for (ServiceSong existing : serviceSongs.findByService(serviceId)) {
-            existing.getVocalists().forEach(u -> vocalists.putIfAbsent(u.getId(), u));
+            existing.getVocalists().forEach(v -> vocalists.putIfAbsent(v.getUser().getId(), v.getUser()));
         }
 
         for (RepertoireItemRequest item : items) {
             if (!songMap.containsKey(item.songId())) {
                 throw ApiException.badRequest("Uma das músicas selecionadas não existe mais no banco de músicas.");
             }
-            if (item.vocalistIds() != null) {
-                for (Long id : item.vocalistIds()) {
-                    if (!vocalists.containsKey(id)) {
-                        throw ApiException.badRequest("Selecione apenas músicos ativos que participam do vocal.");
-                    }
+            Set<Long> seen = new HashSet<>();
+            for (VocalistRequest v : vocalistsOf(item)) {
+                if (!vocalists.containsKey(v.userId())) {
+                    throw ApiException.badRequest("Selecione apenas músicos ativos que participam do vocal.");
+                }
+                if (!seen.add(v.userId())) {
+                    throw ApiException.badRequest("O mesmo cantor foi escolhido duas vezes na mesma música.");
                 }
             }
             Links.validate(item.link());
         }
 
         serviceSongs.deleteByService(serviceId);
+        // Carregado depois da exclusão em lote, que limpa o contexto de persistência.
+        Map<SingerSongKey.Id, SingerSongKey> remembered = new HashMap<>();
+        singerKeys.findBySongs(songMap.keySet()).forEach(k -> remembered.put(k.getId(), k));
         WorshipService managed = scheduleService.get(service.getId());
         int position = 1;
         for (RepertoireItemRequest item : items) {
-            ServiceSong entry = new ServiceSong(managed, songMap.get(item.songId()), position++);
+            Song song = songMap.get(item.songId());
+            ServiceSong entry = new ServiceSong(managed, song, position++);
             entry.setSongKey(blankToNull(item.key()));
             entry.setLink(blankToNull(item.link()));
             entry.setNotes(blankToNull(item.notes()));
-            if (item.vocalistIds() != null) {
-                for (Long id : new HashSet<>(item.vocalistIds())) {
-                    entry.getVocalists().add(vocalists.get(id));
+            for (VocalistRequest v : vocalistsOf(item)) {
+                SingerSongKey.Id id = new SingerSongKey.Id(song.getId(), v.userId());
+                String key = blankToNull(v.key());
+                if (key == null && remembered.containsKey(id)) {
+                    key = remembered.get(id).getSongKey();
+                }
+                entry.addVocalist(vocalists.get(v.userId()), key);
+                if (key != null) {
+                    remember(remembered, id, key);
                 }
             }
             serviceSongs.save(entry);
         }
         serviceSongs.flush();
-        return list(serviceId);
+        return items(serviceId);
     }
 
-    public static RepertoireItem toItem(ServiceSong entry) {
+    /** O próprio cantor altera o tom em que canta uma música deste culto. */
+    @Transactional
+    public void changeOwnKey(Long serviceId, Long entryId, Long userId, String key) {
+        ServiceSong entry = serviceSongs.findById(entryId)
+                .filter(e -> e.getService().getId().equals(serviceId))
+                .orElseThrow(() -> ApiException.notFound("Música não encontrada neste culto."));
+        ServiceSongVocalist mine = entry.getVocalists().stream()
+                .filter(v -> v.getUser().getId().equals(userId))
+                .findFirst()
+                .orElseThrow(() -> ApiException.forbidden("Você só pode alterar o tom das músicas que você canta."));
+        String clean = key.trim();
+        mine.setSongKey(clean);
+        SingerSongKey.Id id = new SingerSongKey.Id(entry.getSong().getId(), userId);
+        Map<SingerSongKey.Id, SingerSongKey> known = new HashMap<>();
+        singerKeys.findById(id).ifPresent(k -> known.put(id, k));
+        remember(known, id, clean);
+    }
+
+    private void remember(Map<SingerSongKey.Id, SingerSongKey> known, SingerSongKey.Id id, String key) {
+        SingerSongKey existing = known.get(id);
+        if (existing != null) {
+            existing.setSongKey(key);
+        } else {
+            known.put(id, singerKeys.save(new SingerSongKey(id.getSongId(), id.getUserId(), key)));
+        }
+    }
+
+    private static List<VocalistRequest> vocalistsOf(RepertoireItemRequest item) {
+        return item.vocalists() == null ? List.of() : item.vocalists();
+    }
+
+    static RepertoireItem toItem(ServiceSong entry, Map<SingerSongKey.Id, String> bank) {
         Song song = entry.getSong();
-        List<PersonRef> vocalists = entry.getVocalists().stream()
-                .sorted(Comparator.comparing(User::getFullName))
-                .map(u -> new PersonRef(u.getId(), u.getFullName()))
+        List<VocalistRef> vocalists = entry.getVocalists().stream()
+                .sorted(Comparator.comparing(v -> v.getUser().getFullName()))
+                .map(v -> new VocalistRef(v.getUser().getId(), v.getUser().getFullName(),
+                        bank.getOrDefault(new SingerSongKey.Id(song.getId(), v.getUser().getId()), v.getSongKey())))
                 .toList();
-        String key = entry.getSongKey() != null ? entry.getSongKey() : song.getOriginalKey();
+        Set<String> singerKeys = vocalists.stream().map(VocalistRef::key).filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        String key;
+        if (singerKeys.size() == 1 && vocalists.stream().allMatch(v -> v.key() != null)) {
+            key = singerKeys.iterator().next();
+        } else if (singerKeys.size() > 1) {
+            key = null;
+        } else {
+            key = entry.getSongKey() != null ? entry.getSongKey() : song.getOriginalKey();
+        }
         String link = entry.getLink() != null ? entry.getLink() : song.getLink();
         return new RepertoireItem(entry.getId(), entry.getPosition(), song.getId(), song.getTitle(), song.getArtist(),
                 song.getOriginalKey(), key, link, entry.getNotes(), vocalists);
@@ -106,5 +208,4 @@ public class RepertoireService {
     private static String blankToNull(String value) {
         return value == null || value.isBlank() ? null : value.trim();
     }
-
 }
