@@ -16,7 +16,6 @@ export interface RegisterData {
   email: string
   password: string
   instrumentIds: number[]
-  singsVocal: boolean
   inviteCode: string
 }
 

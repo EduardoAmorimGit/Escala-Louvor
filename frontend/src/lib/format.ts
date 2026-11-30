@@ -63,3 +63,8 @@ export function linkLabel(url: string) {
   if (/cifraclub/i.test(url)) return 'Cifra Club'
   return 'Abrir link'
 }
+
+/** 1 música, 2 músicas */
+export function plural(count: number, one: string, many: string) {
+  return `${count} ${count === 1 ? one : many}`
+}

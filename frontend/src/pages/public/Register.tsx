@@ -19,7 +19,6 @@ export default function Register() {
   const [instruments, setInstruments] = useState<Instrument[]>([])
   const [form, setForm] = useState({ fullName: '', email: '', password: '', confirm: '' })
   const [selected, setSelected] = useState<number[]>([])
-  const [singsVocal, setSingsVocal] = useState(false)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
@@ -52,7 +51,7 @@ export default function Register() {
     if (!validate()) return
     setLoading(true)
     try {
-      await register({ fullName: form.fullName.trim(), email: form.email.trim(), password: form.password, instrumentIds: selected, singsVocal, inviteCode: code! })
+      await register({ fullName: form.fullName.trim(), email: form.email.trim(), password: form.password, instrumentIds: selected, inviteCode: code! })
       navigate('/app', { replace: true })
     } catch (err) {
       if (err instanceof ApiError) setErrors(err.fieldErrors)
@@ -108,7 +107,7 @@ export default function Register() {
           </Field>
         </div>
         <div className="rounded-2xl bg-white p-4 shadow-(--shadow-card)">
-          <SkillsPicker instruments={instruments} selected={selected} onChange={setSelected} singsVocal={singsVocal} onVocalChange={setSingsVocal} />
+          <SkillsPicker instruments={instruments} selected={selected} onChange={setSelected} />
         </div>
         {error && <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{error}</p>}
         <Button type="submit" size="lg" loading={loading} className="w-full">

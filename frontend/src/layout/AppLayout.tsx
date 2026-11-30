@@ -1,5 +1,5 @@
 import {
-  CalendarCheck2, CalendarDays, ClipboardList, Guitar, LayoutDashboard, ListMusic, LogOut, Menu, Music4, Sparkles, UserRound, Users, X, type LucideIcon,
+  CalendarCheck2, CalendarDays, ClipboardList, Guitar, LayoutDashboard, LogOut, Menu, Music4, Sparkles, UserRound, Users, X, type LucideIcon,
 } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useState } from 'react'
@@ -37,14 +37,13 @@ const ADMIN_NAV: { section: string; items: NavItem[] }[] = [
     items: [
       { to: '/admin/cultos', label: 'Cultos do mês', icon: CalendarDays },
       { to: '/admin/disponibilidades', label: 'Disponibilidades', icon: CalendarCheck2 },
-      { to: '/admin/escalas', label: 'Montar escala', icon: ClipboardList },
+      { to: '/admin/escalas', label: 'Escala e repertório', icon: ClipboardList },
     ],
   },
   {
     section: 'Música',
     items: [
       { to: '/admin/musicas', label: 'Banco de músicas', icon: Music4 },
-      { to: '/admin/repertorios', label: 'Repertórios', icon: ListMusic },
     ],
   },
 ]

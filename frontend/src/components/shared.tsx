@@ -58,63 +58,35 @@ export function AvailabilityBadge({ status }: { status: AvailabilityStatus }) {
   return <Badge tone="slate">Não respondeu</Badge>
 }
 
-export function SkillTags({ instruments, singsVocal }: { instruments: InstrumentRef[]; singsVocal: boolean }) {
-  if (!instruments.length && !singsVocal) return <span className="text-sm text-slate-400">Nenhuma habilidade</span>
+export function SkillTags({ instruments }: { instruments: InstrumentRef[] }) {
+  if (!instruments.length) return <span className="text-sm text-slate-400">Nenhuma habilidade</span>
+  const sorted = [...instruments].sort((a, b) => Number(b.vocal) - Number(a.vocal))
   return (
     <div className="flex flex-wrap gap-1">
-      {singsVocal && (
-        <Badge tone="gold">
-          <Mic className="size-3" aria-hidden /> Vocal
-        </Badge>
-      )}
-      {instruments.map((i) => (
-        <Badge key={i.id} tone="navy">
-          {i.name}
+      {sorted.map((i) => (
+        <Badge key={i.id} tone={i.vocal ? 'gold' : 'navy'}>
+          {i.vocal && <Mic className="size-3" aria-hidden />} {i.name}
         </Badge>
       ))}
     </div>
   )
 }
 
-/** Seleção múltipla de instrumentos + vocal em chips. */
-export function SkillsPicker({
-  instruments,
-  selected,
-  onChange,
-  singsVocal,
-  onVocalChange,
-}: {
-  instruments: { id: number; name: string }[]
-  selected: number[]
-  onChange: (ids: number[]) => void
-  singsVocal: boolean
-  onVocalChange: (v: boolean) => void
-}) {
+/** Seleção múltipla das habilidades (instrumentos e vocal) em chips. */
+export function SkillsPicker({ instruments, selected, onChange }: { instruments: { id: number; name: string; vocal?: boolean }[]; selected: number[]; onChange: (ids: number[]) => void }) {
   const toggle = (id: number) => onChange(selected.includes(id) ? selected.filter((x) => x !== id) : [...selected, id])
   return (
-    <div className="space-y-4">
-      <div>
-        <p className="mb-2 text-sm font-medium text-slate-700">Instrumentos que toca</p>
-        <div className="flex flex-wrap gap-2">
-          {instruments.map((i) => (
-            <Chip key={i.id} selected={selected.includes(i.id)} onClick={() => toggle(i.id)}>
-              {selected.includes(i.id) && <Check className="size-3.5" aria-hidden />}
-              {i.name}
-            </Chip>
-          ))}
-        </div>
-      </div>
-      <div>
-        <p className="mb-2 text-sm font-medium text-slate-700">Participa do vocal?</p>
-        <div className="flex gap-2">
-          <Chip selected={singsVocal} onClick={() => onVocalChange(true)}>
-            <Mic className="size-3.5" aria-hidden /> Sim
+    <div>
+      <p className="mb-2 text-sm font-semibold text-slate-700">O que você toca ou canta?</p>
+      <div className="flex flex-wrap gap-2">
+        {instruments.map((i) => (
+          <Chip key={i.id} selected={selected.includes(i.id)} onClick={() => toggle(i.id)}>
+            {selected.includes(i.id) ? <Check className="size-3.5" aria-hidden /> : i.vocal ? <Mic className="size-3.5" aria-hidden /> : null}
+            {i.name}
           </Chip>
-          <Chip selected={!singsVocal} onClick={() => onVocalChange(false)}>
-            Não
-          </Chip>
-        </div>
+        ))}
       </div>
+      <p className="mt-2 text-xs text-slate-500">Selecione quantos quiser.</p>
     </div>
   )
 }

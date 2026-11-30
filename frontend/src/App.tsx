@@ -1,6 +1,6 @@
 import { MotionConfig } from 'motion/react'
 import type { ReactNode } from 'react'
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { Toaster } from 'sonner'
 import type { Role } from './api/types'
 import { AuthProvider, useAuth } from './auth/AuthContext'
@@ -12,7 +12,6 @@ import AvailabilityPage from './pages/admin/AvailabilityPage'
 import BandPage from './pages/admin/BandPage'
 import Instruments from './pages/admin/Instruments'
 import Musicians from './pages/admin/Musicians'
-import Repertoire from './pages/admin/Repertoire'
 import ScaleBuilder from './pages/admin/ScaleBuilder'
 import Services from './pages/admin/Services'
 import Songs from './pages/admin/Songs'
@@ -49,6 +48,11 @@ function RootRedirect() {
   return <Navigate to={user ? home(user.role) : '/login'} replace />
 }
 
+function RedirectWithQuery({ to }: { to: string }) {
+  const { search } = useLocation()
+  return <Navigate to={to + search} replace />
+}
+
 export default function App() {
   return (
     <MotionConfig reducedMotion="user">
@@ -79,7 +83,7 @@ export default function App() {
             <Route path="disponibilidades" element={<AvailabilityPage />} />
             <Route path="escalas" element={<ScaleBuilder />} />
             <Route path="musicas" element={<Songs />} />
-            <Route path="repertorios" element={<Repertoire />} />
+            <Route path="repertorios" element={<RedirectWithQuery to="/admin/escalas" />} />
           </Route>
 
           <Route path="*" element={<RootRedirect />} />

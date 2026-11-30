@@ -1,4 +1,4 @@
-import { CalendarPlus, ClipboardList, Eye, ListMusic, Lock, LockOpen, StickyNote } from 'lucide-react'
+import { CalendarPlus, ClipboardList, Eye, Lock, LockOpen, StickyNote } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -6,7 +6,7 @@ import { api, errorMessage } from '../../api/client'
 import type { GenerateResult, MonthData, Service } from '../../api/types'
 import { ActiveBadge, MonthPicker, ScaleBadge, ServiceLine } from '../../components/shared'
 import { Badge, Button, Card, EmptyState, ErrorState, Field, Modal, PageHeader, Spinner, Tabs, Textarea, Toggle, cx } from '../../components/ui'
-import { monthLabel, serviceTitle } from '../../lib/format'
+import { monthLabel, serviceTitle, plural } from '../../lib/format'
 import { useApi } from '../../lib/useApi'
 import { useMonthParam } from '../../lib/useMonthParam'
 
@@ -130,13 +130,12 @@ export default function Services() {
                     <div className="flex flex-wrap items-center gap-2">
                       <ActiveBadge active={s.active} />
                       {s.active && <ScaleBadge status={s.scaleStatus} />}
-                      {(s.assignmentCount > 0 || s.songCount > 0) && <Badge tone="slate">{s.assignmentCount} funções · {s.songCount} músicas</Badge>}
+                      {(s.assignmentCount > 0 || s.songCount > 0) && <Badge tone="slate">{plural(s.assignmentCount, 'função', 'funções')} · {plural(s.songCount, 'música', 'músicas')}</Badge>}
                     </div>
                     <div className="flex items-center gap-1">
                       <Toggle checked={s.active} onChange={() => toggleActive(s)} label={s.active ? 'Desativar culto' : 'Reativar culto'} />
                       <Button size="sm" variant="ghost" onClick={() => setNotesFor(s)} title="Observações"><StickyNote className="size-4" /></Button>
-                      <Link to={`/admin/escalas?ano=${year}&mes=${month}&culto=${s.id}`}><Button size="sm" variant="ghost" title="Montar escala" disabled={!s.active}><ClipboardList className="size-4" /></Button></Link>
-                      <Link to={`/admin/repertorios?ano=${year}&mes=${month}&culto=${s.id}`}><Button size="sm" variant="ghost" title="Repertório"><ListMusic className="size-4" /></Button></Link>
+                      <Link to={`/admin/escalas?ano=${year}&mes=${month}&culto=${s.id}`}><Button size="sm" variant="ghost" title="Escala e repertório" disabled={!s.active}><ClipboardList className="size-4" /></Button></Link>
                       <Link to={`/admin/cultos/${s.id}`}><Button size="sm" variant="ghost" title="Ver detalhes"><Eye className="size-4" /></Button></Link>
                     </div>
                   </li>

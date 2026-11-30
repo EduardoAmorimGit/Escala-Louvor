@@ -81,8 +81,7 @@ function ServicePanel({ data, tab, setTab, overview, year, month }: { data: Serv
   const people = data.musicians.filter((m) => {
     if (q && !m.fullName.toLowerCase().includes(q.toLowerCase())) return false
     if (status && m.status !== status) return false
-    if (skill === 'vocal' && !m.singsVocal) return false
-    if (skill && skill !== 'vocal' && !m.instruments.some((i) => String(i.id) === skill)) return false
+    if (skill && !m.instruments.some((i) => String(i.id) === skill)) return false
     return true
   })
 
@@ -93,7 +92,7 @@ function ServicePanel({ data, tab, setTab, overview, year, month }: { data: Serv
           <p className="text-xs font-semibold tracking-wider text-gold-600 uppercase">Culto</p>
           <h2 className="text-xl font-extrabold text-navy-900">{serviceTitle(data.service)}</h2>
         </div>
-        <Link to={`/admin/escalas?ano=${year}&mes=${month}&culto=${data.service.id}`}><Button size="sm">Montar escala</Button></Link>
+        <Link to={`/admin/escalas?ano=${year}&mes=${month}&culto=${data.service.id}`}><Button size="sm">Montar escala e repertório</Button></Link>
       </div>
       <div className="grid grid-cols-3 divide-x divide-slate-100 border-b border-slate-100 text-center">
         <div className="py-3"><p className="tabular text-2xl font-semibold text-emerald-700">{data.availableCount}</p><p className="text-xs text-slate-500">Disponíveis</p></div>
@@ -126,7 +125,7 @@ function ServicePanel({ data, tab, setTab, overview, year, month }: { data: Serv
                   ) : (
                     <div className="flex flex-wrap gap-1.5">
                       {g.musicians.map((m) => {
-                        const multi = m.instruments.length + (m.singsVocal ? 1 : 0) > 1
+                        const multi = m.instruments.length > 1
                         return (
                           <span key={m.id} className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-1 text-slate-700" title={multi ? 'Possui mais de uma habilidade' : undefined}>
                             {m.fullName}
@@ -152,8 +151,7 @@ function ServicePanel({ data, tab, setTab, overview, year, month }: { data: Serv
             </div>
             <Select value={skill} onChange={(e) => setSkill(e.target.value)} aria-label="Habilidade">
               <option value="">Todas as habilidades</option>
-              <option value="vocal">Vocal</option>
-              {data.availableBySkill.filter((g) => g.instrumentId !== 0).map((g) => <option key={g.instrumentId} value={g.instrumentId}>{g.name}</option>)}
+              {data.availableBySkill.map((g) => <option key={g.instrumentId} value={g.instrumentId}>{g.name}</option>)}
             </Select>
             <Select value={status} onChange={(e) => setStatus(e.target.value as AvailabilityStatus | '')} aria-label="Disponibilidade">
               <option value="">Todas as respostas</option>
@@ -170,7 +168,7 @@ function ServicePanel({ data, tab, setTab, overview, year, month }: { data: Serv
                 <li key={m.id} className="flex flex-wrap items-center gap-3 px-5 py-3">
                   <div className="min-w-40 flex-1">
                     <p className="font-medium text-slate-800">{m.fullName}</p>
-                    <div className="mt-1"><SkillTags instruments={m.instruments} singsVocal={m.singsVocal} /></div>
+                    <div className="mt-1"><SkillTags instruments={m.instruments} /></div>
                   </div>
                   <AvailabilityBadge status={m.status} />
                 </li>

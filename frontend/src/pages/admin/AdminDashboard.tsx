@@ -6,7 +6,7 @@ import { Hero } from '../../components/Hero'
 import { FadeIn, StaggerItem, StaggerList } from '../../components/motion'
 import { ScaleBadge, ServiceLine } from '../../components/shared'
 import { Badge, Button, Card, CardHeader, EmptyState, ErrorState, Spinner, Stat } from '../../components/ui'
-import { monthLabel } from '../../lib/format'
+import { monthLabel, plural } from '../../lib/format'
 import { useApi } from '../../lib/useApi'
 
 export default function AdminDashboard() {
@@ -49,7 +49,7 @@ export default function AdminDashboard() {
                       <ServiceLine service={s}>
                         <div className="flex flex-col items-end gap-1">
                           <ScaleBadge status={s.scaleStatus} />
-                          <span className="text-xs text-slate-500">{s.assignmentCount} funções · {s.songCount} músicas</span>
+                          <span className="text-xs text-slate-500">{plural(s.assignmentCount, 'função', 'funções')} · {plural(s.songCount, 'música', 'músicas')}</span>
                         </div>
                         <ArrowRight className="size-4 text-slate-300 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-navy-600" />
                       </ServiceLine>

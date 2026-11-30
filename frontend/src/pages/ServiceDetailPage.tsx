@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import type { ServiceDetail } from '../api/types'
 import { ActiveBadge, ScaleBadge } from '../components/shared'
 import { Badge, Card, CardHeader, EmptyState, ErrorState, PageHeader, Spinner } from '../components/ui'
-import { linkLabel, serviceTitle } from '../lib/format'
+import { linkLabel, serviceTitle, plural } from '../lib/format'
 import { useApi } from '../lib/useApi'
 
 /** Detalhes do culto e repertório. Admin vê qualquer culto; músico só os da sua escala publicada. */
@@ -57,7 +57,7 @@ export default function ServiceDetailPage({ admin }: { admin?: boolean }) {
             </Card>
 
             <Card>
-              <CardHeader title={<span className="flex items-center gap-2"><Music4 className="size-4 text-navy-600" /> Repertório</span>} description={`${data.repertoire.length} músicas`} />
+              <CardHeader title={<span className="flex items-center gap-2"><Music4 className="size-4 text-navy-600" /> Repertório</span>} description={`${plural(data.repertoire.length, 'música', 'músicas')}`} />
               {data.repertoire.length === 0 ? (
                 <EmptyState title="Repertório ainda não definido" />
               ) : (

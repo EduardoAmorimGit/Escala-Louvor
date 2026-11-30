@@ -8,7 +8,7 @@ export default defineConfig({
     port: 5173,
     // Em desenvolvimento a API é acessada pelo mesmo endereço do front-end.
     proxy: {
-      '/api': 'http://localhost:8080',
+      '/api': process.env.API_PROXY_TARGET ?? 'http://localhost:8080',
     },
   },
 })

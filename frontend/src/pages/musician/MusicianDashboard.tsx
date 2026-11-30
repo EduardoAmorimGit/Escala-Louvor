@@ -7,7 +7,7 @@ import { Hero } from '../../components/Hero'
 import { FadeIn, StaggerItem, StaggerList } from '../../components/motion'
 import { ServiceLine } from '../../components/shared'
 import { Badge, Button, Card, CardHeader, EmptyState, ErrorState, Spinner, cx } from '../../components/ui'
-import { monthLabel, serviceTitle } from '../../lib/format'
+import { monthLabel, serviceTitle, plural } from '../../lib/format'
 import { useApi } from '../../lib/useApi'
 
 export default function MusicianDashboard() {
@@ -59,7 +59,7 @@ export default function MusicianDashboard() {
                 </div>
               </div>
               <div className="flex items-center gap-1.5 text-sm text-slate-600"><Users className="size-4 text-slate-400" /> {next.teamSize} na equipe</div>
-              <div className="flex items-center gap-1.5 text-sm text-slate-600"><Music4 className="size-4 text-slate-400" /> {next.songCount} músicas</div>
+              <div className="flex items-center gap-1.5 text-sm text-slate-600"><Music4 className="size-4 text-slate-400" /> {plural(next.songCount, 'música', 'músicas')}</div>
               <Link to={`/app/cultos/${next.service.id}`} className="ml-auto">
                 <Button size="sm" variant="secondary">Ver repertório <ArrowRight className="size-4" /></Button>
               </Link>

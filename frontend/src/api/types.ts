@@ -20,11 +20,13 @@ export interface Instrument {
   name: string
   displayOrder: number
   active: boolean
+  vocal: boolean
 }
 
 export interface InstrumentRef {
   id: number
   name: string
+  vocal: boolean
 }
 
 export interface Musician {
@@ -33,7 +35,6 @@ export interface Musician {
   email: string
   phone: string | null
   active: boolean
-  singsVocal: boolean
   instruments: InstrumentRef[]
   createdAt: string
 }
@@ -95,7 +96,6 @@ export interface MyMonthAvailability {
 export interface MusicianAvailability {
   id: number
   fullName: string
-  singsVocal: boolean
   instruments: InstrumentRef[]
   status: AvailabilityStatus
 }
@@ -130,7 +130,7 @@ export interface Assignment {
   id: number
   userId: number
   fullName: string
-  instrumentId: number | null
+  instrumentId: number
   functionName: string
   availability: AvailabilityStatus
 }

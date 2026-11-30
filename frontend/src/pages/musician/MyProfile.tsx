@@ -13,7 +13,6 @@ export default function MyProfile() {
   const instruments = useApi<Instrument[]>('/api/public/instruments')
   const [form, setForm] = useState({ fullName: '', email: '', phone: '' })
   const [selected, setSelected] = useState<number[]>([])
-  const [singsVocal, setSingsVocal] = useState(false)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [saving, setSaving] = useState(false)
   const [pwd, setPwd] = useState({ currentPassword: '', newPassword: '', confirm: '' })
@@ -24,7 +23,6 @@ export default function MyProfile() {
     if (!p) return
     setForm({ fullName: p.fullName, email: p.email, phone: p.phone ?? '' })
     setSelected(p.instruments.map((i) => i.id))
-    setSingsVocal(p.singsVocal)
   }, [profile.data])
 
   if (profile.loading && !profile.data) return <Spinner />
@@ -39,7 +37,7 @@ export default function MyProfile() {
     if (Object.keys(errs).length) return
     setSaving(true)
     try {
-      const updated = await api.put<Musician>('/api/me/profile', { ...form, instrumentIds: selected, singsVocal })
+      const updated = await api.put<Musician>('/api/me/profile', { ...form, instrumentIds: selected })
       profile.setData(updated)
       await refresh()
       toast.success('Cadastro atualizado.')
@@ -86,7 +84,7 @@ export default function MyProfile() {
               </Field>
             </div>
             <div className="border-t border-slate-100 pt-5">
-              <SkillsPicker instruments={instruments.data ?? []} selected={selected} onChange={setSelected} singsVocal={singsVocal} onVocalChange={setSingsVocal} />
+              <SkillsPicker instruments={instruments.data ?? []} selected={selected} onChange={setSelected} />
             </div>
             <div className="flex justify-end">
               <Button type="submit" loading={saving}>Salvar alterações</Button>

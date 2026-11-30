@@ -57,7 +57,9 @@ O Vite encaminha as chamadas `/api` para `http://localhost:8080`, então não é
 
 1. No primeiro acesso, o administrador abre **Minha banda** e cria a banda da igreja (ex.: *Sara Nossa Terra Taquara*). O nome passa a aparecer no login, no painel e no convite.
 2. Na mesma tela ele copia o **link de convite** ou envia pelo WhatsApp.
-3. O músico abre o link, cria a própria senha, informa os instrumentos e já entra na banda.
+3. O músico abre o link, cria a própria senha, informa o que toca ou canta e já entra na banda.
+
+O administrador não cadastra músicos nem define senhas. Ele pode editar os dados, as habilidades e ativar ou desativar cada músico.
 
 O cadastro de músicos só funciona por um convite ativo. O administrador pode desativar o link ou gerar um novo; o link anterior deixa de funcionar. Nesta versão existe uma banda por instalação. A coluna `users.band_id` já prepara o sistema para atender várias igrejas no futuro.
 
@@ -126,7 +128,8 @@ Os testes de integração sobem um PostgreSQL descartável com Testcontainers, p
 - **Programação semanal:** sábado 18:00, domingo 10:00 e 18:00, terça-feira 20:00, no fuso `America/Sao_Paulo`. Gerar o mesmo mês de novo cria apenas o que falta e nunca duplica cultos.
 - **Ativar e desativar** é feito por culto. Nada é excluído: escala e repertório são preservados.
 - **Disponibilidade:** o músico vê somente os cultos ativos dos meses com período aberto. Ao salvar, os cultos marcados ficam como "disponível" e os demais como "indisponível". Quem nunca salvou aparece como "não respondeu".
-- **Escala:** cada músico toca no máximo um instrumento por culto; o vocal pode ser acumulado. A escala é salva como rascunho ou publicada. Só os músicos escalados numa escala publicada veem a equipe e o repertório daquele culto.
+- **Vocal** é tratado como um instrumento: aparece nas habilidades, nas disponibilidades e na escala junto com os demais.
+- **Escala e repertório** ficam na mesma tela (abas Equipe e Repertório). Cada músico toca no máximo um instrumento por culto; o vocal pode ser acumulado. A escala é salva como rascunho ou publicada. Só os músicos escalados numa escala publicada veem a equipe e o repertório daquele culto.
 
 ## Estrutura
 
@@ -160,7 +163,8 @@ frontend/src/
 | GET/PUT | `/api/me/profile`, PUT `/api/me/password` | músico |
 | GET/PUT | `/api/me/availability/{ano}/{mes}` | músico |
 | GET | `/api/me/scales`, `/api/me/services/{id}`, `/api/me/dashboard` | músico |
-| CRUD | `/api/admin/musicians`, `/api/admin/instruments`, `/api/admin/songs` | admin |
+| GET/PUT/PATCH | `/api/admin/musicians` (consulta e edição, sem cadastro) | admin |
+| CRUD | `/api/admin/instruments`, `/api/admin/songs` | admin |
 | GET/POST | `/api/admin/months/{ano}/{mes}`, `.../generate`, PUT `.../availability-window` | admin |
 | PATCH | `/api/admin/services/{id}` (ativar, desativar, observações) | admin |
 | GET | `/api/admin/availability/{ano}/{mes}`, `/api/admin/services/{id}/availability` | admin |

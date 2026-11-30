@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import type { MyScaleEntry } from '../../api/types'
 import { ServiceLine } from '../../components/shared'
 import { Badge, Card, EmptyState, ErrorState, PageHeader, Spinner } from '../../components/ui'
+import { plural } from '../../lib/format'
 import { useApi } from '../../lib/useApi'
 
 export default function MyScale() {
@@ -29,7 +30,7 @@ export default function MyScale() {
                 </div>
                 <div className="mt-4 flex items-center gap-4 border-t border-slate-100 pt-3 text-sm text-slate-500">
                   <span className="flex items-center gap-1.5"><Users className="size-4" /> {e.teamSize} integrantes</span>
-                  <span className="flex items-center gap-1.5"><Music4 className="size-4" /> {e.songCount} músicas</span>
+                  <span className="flex items-center gap-1.5"><Music4 className="size-4" /> {plural(e.songCount, 'música', 'músicas')}</span>
                   <ArrowRight className="ml-auto size-4 text-slate-400 transition-transform group-hover:translate-x-0.5" />
                 </div>
               </Card>
