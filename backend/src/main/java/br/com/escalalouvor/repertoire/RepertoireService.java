@@ -47,7 +47,39 @@ public class RepertoireService {
     @Transactional(readOnly = true)
     public List<RepertoireItem> list(Long serviceId) {
         scheduleService.get(serviceId);
-        return serviceSongs.findByService(serviceId).stream().map(RepertoireService::toItem).toList();
+        return items(serviceId);
+    }
+
+    /** Repertório do culto com o tom de cada cantor vindo do banco de músicas. */
+    @Transactional(readOnly = true)
+    public List<RepertoireItem> items(Long serviceId) {
+        List<ServiceSong> entries = serviceSongs.findByService(serviceId);
+        Map<SingerSongKey.Id, String> bank = keyBook(entries.stream().map(e -> e.getSong().getId()).toList());
+        return entries.stream().map(e -> toItem(e, bank)).toList();
+    }
+
+    /** Tons de cada cantor nas músicas informadas ("banco de tons"). */
+    @Transactional(readOnly = true)
+    public Map<SingerSongKey.Id, String> keyBook(java.util.Collection<Long> songIds) {
+        if (songIds.isEmpty()) {
+            return Map.of();
+        }
+        return singerKeys.findBySongs(songIds).stream()
+                .collect(Collectors.toMap(SingerSongKey::getId, SingerSongKey::getSongKey));
+    }
+
+    /** O líder define (ou remove, com tom vazio) o tom de um cantor numa música. */
+    @Transactional
+    public void setSingerKey(Long songId, Long userId, String key) {
+        SingerSongKey.Id id = new SingerSongKey.Id(songId, userId);
+        String clean = blankToNull(key);
+        if (clean == null) {
+            singerKeys.findById(id).ifPresent(singerKeys::delete);
+            return;
+        }
+        Map<SingerSongKey.Id, SingerSongKey> known = new HashMap<>();
+        singerKeys.findById(id).ifPresent(k -> known.put(id, k));
+        remember(known, id, clean);
     }
 
     /** Últimos tons memorizados (para preencher o tom ao escolher um cantor). */
@@ -117,7 +149,7 @@ public class RepertoireService {
             serviceSongs.save(entry);
         }
         serviceSongs.flush();
-        return list(serviceId);
+        return items(serviceId);
     }
 
     /** O próprio cantor altera o tom em que canta uma música deste culto. */
@@ -151,11 +183,12 @@ public class RepertoireService {
         return item.vocalists() == null ? List.of() : item.vocalists();
     }
 
-    public static RepertoireItem toItem(ServiceSong entry) {
+    static RepertoireItem toItem(ServiceSong entry, Map<SingerSongKey.Id, String> bank) {
         Song song = entry.getSong();
         List<VocalistRef> vocalists = entry.getVocalists().stream()
                 .sorted(Comparator.comparing(v -> v.getUser().getFullName()))
-                .map(v -> new VocalistRef(v.getUser().getId(), v.getUser().getFullName(), v.getSongKey()))
+                .map(v -> new VocalistRef(v.getUser().getId(), v.getUser().getFullName(),
+                        bank.getOrDefault(new SingerSongKey.Id(song.getId(), v.getUser().getId()), v.getSongKey())))
                 .toList();
         Set<String> singerKeys = vocalists.stream().map(VocalistRef::key).filter(Objects::nonNull)
                 .collect(Collectors.toSet());

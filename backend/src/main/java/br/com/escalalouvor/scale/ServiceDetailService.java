@@ -26,13 +26,15 @@ public class ServiceDetailService {
     private final ScheduleService scheduleService;
     private final ScaleAssignmentRepository assignments;
     private final ServiceSongRepository serviceSongs;
+    private final RepertoireService repertoireService;
     private final Clock clock;
 
     public ServiceDetailService(ScheduleService scheduleService, ScaleAssignmentRepository assignments,
-            ServiceSongRepository serviceSongs, Clock clock) {
+            ServiceSongRepository serviceSongs, RepertoireService repertoireService, Clock clock) {
         this.scheduleService = scheduleService;
         this.assignments = assignments;
         this.serviceSongs = serviceSongs;
+        this.repertoireService = repertoireService;
         this.clock = clock;
     }
 
@@ -84,7 +86,7 @@ public class ServiceDetailService {
             }
         }
         return new ServiceDetail(scheduleService.toResponse(service), new ArrayList<>(team.values()),
-                serviceSongs.findByService(service.getId()).stream().map(RepertoireService::toItem).toList(),
+                repertoireService.items(service.getId()),
                 myFunctions);
     }
 }

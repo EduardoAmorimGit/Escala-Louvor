@@ -108,6 +108,34 @@ class SingerKeyIT extends IntegrationTest {
                 .extracting(RepertoireDtos.SingerKey::key).containsExactly("Bb");
     }
 
+    @Autowired
+    br.com.escalalouvor.song.SongService songService;
+
+    @Test
+    void tomDoBancoDeMusicasValeEmTodosOsCultos() {
+        List<ServiceResponse> services = scheduleService.generate(2033, 8).month().services();
+        Song song = song("Música do Banco " + unique("s"));
+        User bia = musician("Bia Banco", true, List.of());
+        songService.setSingerKey(song.getId(), bia.getId(), "E");
+
+        RepertoireItem item = repertoireService.save(services.get(0).id(), List.of(new RepertoireItemRequest(
+                song.getId(), null, null, null, List.of(new VocalistRequest(bia.getId(), null))))).get(0);
+        assertThat(item.vocalists().get(0).key()).isEqualTo("E");
+
+        // Mudar no banco muda o que aparece no culto já montado.
+        songService.setSingerKey(song.getId(), bia.getId(), "F#m");
+        assertThat(repertoireService.list(services.get(0).id()).get(0).vocalists().get(0).key()).isEqualTo("F#m");
+        assertThat(songService.search(song.getTitle()).get(0).singerKeys())
+                .extracting(br.com.escalalouvor.song.SongDtos.SingerKeyRef::key).containsExactly("F#m");
+
+        // Tom vazio remove; quem não canta não recebe tom.
+        songService.setSingerKey(song.getId(), bia.getId(), "");
+        assertThat(songService.search(song.getTitle()).get(0).singerKeys()).isEmpty();
+        User semVocal = musician("Sem Vocal", false, List.of());
+        assertThatThrownBy(() -> songService.setSingerKey(song.getId(), semVocal.getId(), "C"))
+                .isInstanceOf(ApiException.class);
+    }
+
     @Test
     void mesmoCantorDuasVezesNaMesmaMusicaERecusado() {
         ServiceResponse service = scheduleService.generate(2033, 7).month().services().get(0);

@@ -15,16 +15,47 @@ public class SongService {
 
     private final SongRepository songs;
     private final ServiceSongRepository serviceSongs;
+    private final br.com.escalalouvor.repertoire.RepertoireService repertoireService;
+    private final br.com.escalalouvor.user.UserRepository users;
+    private final br.com.escalalouvor.user.MusicianProfileRepository profiles;
 
-    public SongService(SongRepository songs, ServiceSongRepository serviceSongs) {
+    public SongService(SongRepository songs, ServiceSongRepository serviceSongs,
+            br.com.escalalouvor.repertoire.RepertoireService repertoireService,
+            br.com.escalalouvor.user.UserRepository users, br.com.escalalouvor.user.MusicianProfileRepository profiles) {
         this.songs = songs;
         this.serviceSongs = serviceSongs;
+        this.repertoireService = repertoireService;
+        this.users = users;
+        this.profiles = profiles;
     }
 
+    /** Músicas com o tom de cada cantor. */
     @Transactional(readOnly = true)
     public List<SongResponse> search(String query) {
         String q = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
-        return songs.search(q).stream().map(SongResponse::of).toList();
+        List<Song> found = songs.search(q);
+        var book = repertoireService.keyBook(found.stream().map(Song::getId).toList());
+        java.util.Map<Long, String> names = new java.util.HashMap<>();
+        users.findAllById(book.keySet().stream().map(k -> k.getUserId()).distinct().toList())
+                .forEach(u -> names.put(u.getId(), u.getFullName()));
+        return found.stream().map(song -> SongResponse.of(song, book.entrySet().stream()
+                        .filter(e -> e.getKey().getSongId().equals(song.getId()))
+                        .map(e -> new SongDtos.SingerKeyRef(e.getKey().getUserId(),
+                                names.getOrDefault(e.getKey().getUserId(), "Cantor"), e.getValue()))
+                        .sorted(java.util.Comparator.comparing(SongDtos.SingerKeyRef::fullName))
+                        .toList()))
+                .toList();
+    }
+
+    /** Define ou remove (tom vazio) o tom de um cantor nesta música. */
+    @Transactional
+    public void setSingerKey(Long songId, Long userId, String key) {
+        get(songId);
+        boolean sings = profiles.findByUserId(userId).map(p -> p.isSingsVocal()).orElse(false);
+        if (key != null && !key.isBlank() && !sings) {
+            throw ApiException.badRequest("Só músicos com Vocal nas habilidades podem ter tom cadastrado.");
+        }
+        repertoireService.setSingerKey(songId, userId, key);
     }
 
     @Transactional

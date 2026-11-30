@@ -42,6 +42,13 @@ public class SongController {
         return service.update(id, request);
     }
 
+    @PutMapping("/{id}/singer-keys/{userId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void setSingerKey(@PathVariable Long id, @PathVariable Long userId,
+            @Valid @RequestBody SongDtos.SingerKeyRequest request) {
+        service.setSingerKey(id, userId, request.key());
+    }
+
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void delete(@PathVariable Long id) {
