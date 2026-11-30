@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { api, errorMessage } from '../../api/client'
-import type { Instrument, Musician, RepertoireItem, ScaleData, Song } from '../../api/types'
+import type { Musician, RepertoireItem, ScaleData, Song } from '../../api/types'
 import { Button, Chip, EmptyState, ErrorState, Input, Select, Spinner } from '../../components/ui'
 import { isUrl, linkLabel } from '../../lib/format'
 import { useApi } from '../../lib/useApi'
@@ -22,12 +22,11 @@ let seq = 0
 const rowKey = () => `r${++seq}`
 
 /** Repertório de um culto (usado na tela Escala e repertório). */
-export function RepertoireEditor({ serviceId, scaleVersion, onSaved }: { serviceId: number; scaleVersion: number; onSaved: () => void }) {
+export function RepertoireEditor({ serviceId, scaleVersion, onSaved, onDirtyChange }: { serviceId: number; scaleVersion: number; onSaved: () => void; onDirtyChange?: (dirty: boolean) => void }) {
   const repertoire = useApi<RepertoireItem[]>(`/api/admin/services/${serviceId}/repertoire`)
   const scale = useApi<ScaleData>(`/api/admin/services/${serviceId}/scale?v=${scaleVersion}`)
   const songs = useApi<Song[]>('/api/admin/songs')
   const vocalists = useApi<Musician[]>('/api/admin/musicians?vocal=true&active=true')
-  const instruments = useApi<Instrument[]>('/api/admin/instruments')
   const [rows, setRows] = useState<Row[]>([])
   const [toAdd, setToAdd] = useState('')
   const [saving, setSaving] = useState(false)
@@ -36,16 +35,29 @@ export function RepertoireEditor({ serviceId, scaleVersion, onSaved }: { service
 
   useEffect(() => {
     if (!repertoire.data) return
-    setRows(repertoire.data.map((r) => ({ key: rowKey(), songId: r.songId, songKey: r.key ?? '', link: r.link ?? '', notes: r.notes ?? '', vocalistIds: r.vocalists.map((v) => v.id) })))
+    // Reaproveita as chaves das linhas que continuam iguais: após salvar, nada "sai e entra" de novo.
+    setRows((prev) =>
+      repertoire.data!.map((r, i) => {
+        const song = songs.data?.find((x) => x.id === r.songId)
+        return {
+          key: prev[i]?.songId === r.songId ? prev[i].key : rowKey(),
+          songId: r.songId,
+          // Campos vazios = usa o tom e o link cadastrados na música.
+          songKey: r.key && r.key !== r.originalKey ? r.key : '',
+          link: r.link && r.link !== song?.link ? r.link : '',
+          notes: r.notes ?? '',
+          vocalistIds: r.vocalists.map((v) => v.id),
+        }
+      }),
+    )
     setDirty(false)
-  }, [repertoire.data])
+  }, [repertoire.data, songs.data])
+
+  useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange])
 
   const songMap = useMemo(() => new Map(songs.data?.map((s) => [s.id, s]) ?? []), [songs.data])
   // Quem está escalado no vocal deste culto aparece primeiro.
-  const scaledVocal = useMemo(() => {
-    const vocalId = instruments.data?.find((i) => i.vocal)?.id
-    return new Set(scale.data?.assignments.filter((a) => a.instrumentId === vocalId).map((a) => a.userId) ?? [])
-  }, [scale.data, instruments.data])
+  const scaledVocal = useMemo(() => new Set(scale.data?.assignments.filter((a) => a.vocal).map((a) => a.userId) ?? []), [scale.data])
   const vocalOptions = useMemo(
     () => [...(vocalists.data ?? [])].sort((a, b) => Number(scaledVocal.has(b.id)) - Number(scaledVocal.has(a.id)) || a.fullName.localeCompare(b.fullName)),
     [vocalists.data, scaledVocal],
@@ -66,7 +78,7 @@ export function RepertoireEditor({ serviceId, scaleVersion, onSaved }: { service
     setDirty(true)
   }
   const addSong = (song: Song) => {
-    setRows([...rows, { key: rowKey(), songId: song.id, songKey: song.originalKey ?? '', link: song.link ?? '', notes: '', vocalistIds: [] }])
+    setRows([...rows, { key: rowKey(), songId: song.id, songKey: '', link: '', notes: '', vocalistIds: [] }])
     setToAdd('')
     setDirty(true)
   }
@@ -137,11 +149,11 @@ export function RepertoireEditor({ serviceId, scaleVersion, onSaved }: { service
                         </div>
                       </div>
                       <div className="grid gap-2 sm:grid-cols-[90px_1fr_1fr]">
-                        <Input value={r.songKey} onChange={(e) => update(r.key, { songKey: e.target.value })} placeholder="Tom" maxLength={10} aria-label="Tom" className="h-10" />
+                        <Input value={r.songKey} onChange={(e) => update(r.key, { songKey: e.target.value })} placeholder={song?.originalKey ? `Tom ${song.originalKey}` : 'Tom'} maxLength={10} aria-label="Tom" className="h-10" />
                         <div className="relative">
-                          <Input value={r.link} onChange={(e) => update(r.key, { link: e.target.value })} placeholder="Link de referência" aria-label="Link" className={r.link ? 'h-10 pr-9' : 'h-10'} />
-                          {r.link && isUrl(r.link) && (
-                            <a href={r.link} target="_blank" rel="noreferrer" className="absolute top-1/2 right-2.5 -translate-y-1/2 text-navy-600" title={linkLabel(r.link)}><ExternalLink className="size-4" /></a>
+                          <Input value={r.link} onChange={(e) => update(r.key, { link: e.target.value })} placeholder={song?.link ? 'Link da música (padrão)' : 'Link de referência'} aria-label="Link" className={r.link || song?.link ? 'h-10 pr-9' : 'h-10'} />
+                          {(r.link || song?.link) && isUrl(r.link || song?.link || '') && (
+                            <a href={r.link || song?.link || ''} target="_blank" rel="noreferrer" className="absolute top-1/2 right-2.5 -translate-y-1/2 text-navy-600" title={linkLabel(r.link || song?.link || '')}><ExternalLink className="size-4" /></a>
                           )}
                         </div>
                         <Input value={r.notes} onChange={(e) => update(r.key, { notes: e.target.value })} placeholder="Observações" maxLength={500} aria-label="Observações" className="h-10" />

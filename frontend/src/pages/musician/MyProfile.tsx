@@ -84,7 +84,15 @@ export default function MyProfile() {
               </Field>
             </div>
             <div className="border-t border-slate-100 pt-5">
-              <SkillsPicker instruments={instruments.data ?? []} selected={selected} onChange={setSelected} />
+              <SkillsPicker
+                instruments={[
+                  ...(instruments.data ?? []),
+                  // Instrumento desativado pelo admin que o músico ainda possui: continua visível para poder removê-lo.
+                  ...(profile.data?.instruments ?? []).filter((held) => !(instruments.data ?? []).some((i) => i.id === held.id)),
+                ]}
+                selected={selected}
+                onChange={setSelected}
+              />
             </div>
             <div className="flex justify-end">
               <Button type="submit" loading={saving}>Salvar alterações</Button>

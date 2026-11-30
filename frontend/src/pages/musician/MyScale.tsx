@@ -29,7 +29,7 @@ export default function MyScale() {
                   {e.myFunctions.map((f) => <Badge key={f} tone="gold">{f}</Badge>)}
                 </div>
                 <div className="mt-4 flex items-center gap-4 border-t border-slate-100 pt-3 text-sm text-slate-500">
-                  <span className="flex items-center gap-1.5"><Users className="size-4" /> {e.teamSize} integrantes</span>
+                  <span className="flex items-center gap-1.5"><Users className="size-4" /> {plural(e.teamSize, 'integrante', 'integrantes')}</span>
                   <span className="flex items-center gap-1.5"><Music4 className="size-4" /> {plural(e.songCount, 'música', 'músicas')}</span>
                   <ArrowRight className="ml-auto size-4 text-slate-400 transition-transform group-hover:translate-x-0.5" />
                 </div>

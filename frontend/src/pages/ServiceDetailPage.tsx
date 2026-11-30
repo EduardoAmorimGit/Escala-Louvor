@@ -47,7 +47,7 @@ export default function ServiceDetailPage({ admin }: { admin?: boolean }) {
                       <div className="min-w-0 flex-1">
                         <p className="truncate font-medium text-slate-800">{m.fullName}</p>
                         <div className="mt-0.5 flex flex-wrap gap-1">
-                          {m.functions.map((f) => <Badge key={f} tone={f === 'Vocal' ? 'gold' : 'navy'}>{f}</Badge>)}
+                          {m.functions.map((f) => <Badge key={f.name} tone={f.vocal ? 'gold' : 'navy'}>{f.name}</Badge>)}
                         </div>
                       </div>
                     </li>

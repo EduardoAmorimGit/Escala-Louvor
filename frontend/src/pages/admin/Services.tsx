@@ -25,7 +25,7 @@ export default function Services() {
     try {
       const r = await api.post<GenerateResult>(`/api/admin/months/${year}/${month}/generate`)
       setData(r.month)
-      toast.success(r.created > 0 ? `${r.created} cultos criados${r.skipped ? ` (${r.skipped} já existiam)` : ''}.` : 'A programação deste mês já estava completa. Nenhum culto duplicado foi criado.')
+      toast.success(r.created > 0 ? `${plural(r.created, 'culto criado', 'cultos criados')}${r.skipped ? ` (${r.skipped} já existiam)` : ''}.` : 'A programação deste mês já estava completa. Nenhum culto duplicado foi criado.')
     } catch (err) {
       toast.error(errorMessage(err))
     } finally {
@@ -135,7 +135,7 @@ export default function Services() {
                     <div className="flex items-center gap-1">
                       <Toggle checked={s.active} onChange={() => toggleActive(s)} label={s.active ? 'Desativar culto' : 'Reativar culto'} />
                       <Button size="sm" variant="ghost" onClick={() => setNotesFor(s)} title="Observações"><StickyNote className="size-4" /></Button>
-                      <Link to={`/admin/escalas?ano=${year}&mes=${month}&culto=${s.id}`}><Button size="sm" variant="ghost" title="Escala e repertório" disabled={!s.active}><ClipboardList className="size-4" /></Button></Link>
+                      {s.active && <Link to={`/admin/escalas?ano=${year}&mes=${month}&culto=${s.id}`} title="Escala e repertório" className="inline-flex"><Button size="sm" variant="ghost" tabIndex={-1}><ClipboardList className="size-4" /></Button></Link>}
                       <Link to={`/admin/cultos/${s.id}`}><Button size="sm" variant="ghost" title="Ver detalhes"><Eye className="size-4" /></Button></Link>
                     </div>
                   </li>

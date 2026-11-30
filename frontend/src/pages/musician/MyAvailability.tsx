@@ -6,7 +6,7 @@ import { toast } from 'sonner'
 import { api, errorMessage } from '../../api/client'
 import type { MyMonthAvailability, OpenMonth } from '../../api/types'
 import { Badge, Button, Card, EmptyState, ErrorState, PageHeader, Spinner, cx } from '../../components/ui'
-import { monthLabel, shortDate, time } from '../../lib/format'
+import { monthLabel, plural, shortDate, time } from '../../lib/format'
 import { useApi } from '../../lib/useApi'
 
 export default function MyAvailability() {
@@ -105,7 +105,7 @@ export default function MyAvailability() {
             <div>
               <h2 className="text-xl font-extrabold text-navy-900">Disponibilidade — {monthLabel(data.year, data.month)}</h2>
               <p className="mt-0.5 text-sm text-slate-500">
-                {selected.size} de {data.services.length} cultos selecionados
+                {selected.size} de {plural(data.services.length, 'culto selecionado', 'cultos selecionados')}
               </p>
             </div>
             <div className="flex items-center gap-2">
@@ -121,8 +121,8 @@ export default function MyAvailability() {
 
           {open && (
             <div className="flex gap-2 border-b border-slate-100 bg-slate-50/60 px-5 py-2.5">
-              <Button size="sm" variant="ghost" onClick={() => setSelected(new Set(data.services.map((s) => s.serviceId)))}>Marcar todos</Button>
-              <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>Limpar</Button>
+              <Button size="sm" variant="ghost" onClick={() => { setSelected(new Set(data.services.map((s) => s.serviceId))); setJustSaved(false) }}>Marcar todos</Button>
+              <Button size="sm" variant="ghost" onClick={() => { setSelected(new Set()); setJustSaved(false) }}>Limpar</Button>
             </div>
           )}
 

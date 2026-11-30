@@ -132,6 +132,8 @@ export interface Assignment {
   fullName: string
   instrumentId: number
   functionName: string
+  vocal: boolean
+  userActive: boolean
   availability: AvailabilityStatus
 }
 
@@ -171,7 +173,7 @@ export interface RepertoireItem {
 export interface TeamMember {
   userId: number
   fullName: string
-  functions: string[]
+  functions: { name: string; vocal: boolean }[]
 }
 
 export interface ServiceDetail {

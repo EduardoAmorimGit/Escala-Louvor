@@ -1,6 +1,6 @@
 import { AlertTriangle, ClipboardList, ListMusic, Mic, Plus, Send, Undo2, Users, X } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { api, errorMessage } from '../../api/client'
 import type { AvailabilityStatus, Instrument, MonthData, MusicianAvailability, ScaleData, ScaleStatus } from '../../api/types'
@@ -26,19 +26,46 @@ type Section = 'team' | 'songs'
 export default function ScaleBuilder() {
   const { year, month, setMonth, serviceId, setServiceId } = useMonthParam()
   const monthData = useApi<MonthData>(`/api/admin/months/${year}/${month}?status=active`)
-  const selectedId = serviceId ?? monthData.data?.services[0]?.id ?? null
+  const services = monthData.data?.services ?? []
+  // Culto da URL que não está na lista (ex.: desativado) cai para o primeiro do mês.
+  const selectedId = services.some((s) => s.id === serviceId) ? serviceId : services[0]?.id ?? null
   const [section, setSection] = useState<Section>('team')
   // Incrementado ao salvar a escala, para o repertório recarregar quem está no vocal.
   const [scaleVersion, setScaleVersion] = useState(0)
+  const [teamDirty, setTeamDirty] = useState(false)
+  const [songsDirty, setSongsDirty] = useState(false)
+  const dirty = teamDirty || songsDirty
 
-  const selected = monthData.data?.services.find((s) => s.id === selectedId)
+  const selected = services.find((s) => s.id === selectedId)
+
+  // Avisa antes de fechar ou recarregar a aba com alterações não salvas.
+  useEffect(() => {
+    if (!dirty) return
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault()
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [dirty])
+
+  const confirmDiscard = () => !dirty || window.confirm('Há alterações não salvas na escala ou no repertório. Deseja descartá-las?')
+  const changeService = (id: number) => {
+    if (id === selectedId || !confirmDiscard()) return
+    setTeamDirty(false)
+    setSongsDirty(false)
+    setServiceId(id)
+  }
+  const changeMonth = (v: { year: number; month: number }) => {
+    if (!confirmDiscard()) return
+    setTeamDirty(false)
+    setSongsDirty(false)
+    setMonth(v)
+  }
 
   return (
     <>
       <PageHeader
         title="Escala e repertório"
         description="Escolha o culto, defina quem vai servir e monte a lista de músicas."
-        actions={<MonthPicker year={year} month={month} onChange={setMonth} />}
+        actions={<MonthPicker year={year} month={month} onChange={changeMonth} />}
       />
       {monthData.loading && !monthData.data ? (
         <Spinner />
@@ -53,7 +80,7 @@ export default function ScaleBuilder() {
             <ServiceList
               services={monthData.data.services}
               selectedId={selectedId}
-              onSelect={setServiceId}
+              onSelect={changeService}
               extra={(s) => (
                 <>
                   <ScaleBadge status={s.scaleStatus} />
@@ -76,29 +103,28 @@ export default function ScaleBuilder() {
                       value={section}
                       onChange={setSection}
                       items={[
-                        { value: 'team', label: <span className="flex items-center gap-1.5"><Users className="size-4" /> Equipe ({selected.assignmentCount})</span> },
-                        { value: 'songs', label: <span className="flex items-center gap-1.5"><ListMusic className="size-4" /> Repertório ({selected.songCount})</span> },
+                        { value: 'team', label: <span className="flex items-center gap-1.5"><Users className="size-4" /> Equipe ({selected.assignmentCount}){teamDirty && <span className="size-1.5 rounded-full bg-amber-500" title="Não salvo" />}</span> },
+                        { value: 'songs', label: <span className="flex items-center gap-1.5"><ListMusic className="size-4" /> Repertório ({selected.songCount}){songsDirty && <span className="size-1.5 rounded-full bg-amber-500" title="Não salvo" />}</span> },
                       ]}
                     />
                   </div>
                   <div className="h-3" />
                 </div>
-                <AnimatePresence mode="wait" initial={false}>
-                  <motion.div key={`${selectedId}-${section}`} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.18 }}>
-                    {section === 'team' ? (
-                      <TeamEditor
-                        serviceId={selectedId}
-                        onSaved={() => {
-                          monthData.reload()
-                          setScaleVersion((v) => v + 1)
-                        }}
-                        onGoToSongs={() => setSection('songs')}
-                      />
-                    ) : (
-                      <RepertoireEditor serviceId={selectedId} scaleVersion={scaleVersion} onSaved={monthData.reload} />
-                    )}
-                  </motion.div>
-                </AnimatePresence>
+                {/* As duas abas ficam montadas: trocar de aba não perde o que ainda não foi salvo. */}
+                <motion.div key={`team-${selectedId}`} hidden={section !== 'team'} initial={false} animate={section === 'team' ? { opacity: 1, y: 0 } : { opacity: 0, y: 6 }} transition={{ duration: 0.2 }}>
+                  <TeamEditor
+                    serviceId={selectedId}
+                    onDirtyChange={setTeamDirty}
+                    onSaved={() => {
+                      monthData.reload()
+                      setScaleVersion((v) => v + 1)
+                    }}
+                    onGoToSongs={() => setSection('songs')}
+                  />
+                </motion.div>
+                <motion.div key={`songs-${selectedId}`} hidden={section !== 'songs'} initial={false} animate={section === 'songs' ? { opacity: 1, y: 0 } : { opacity: 0, y: 6 }} transition={{ duration: 0.2 }}>
+                  <RepertoireEditor serviceId={selectedId} scaleVersion={scaleVersion} onSaved={monthData.reload} onDirtyChange={setSongsDirty} />
+                </motion.div>
               </Card>
             ) : (
               <Card><EmptyState icon={<ClipboardList className="size-5" />} title="Nenhum culto ativo neste mês" /></Card>
@@ -110,7 +136,7 @@ export default function ScaleBuilder() {
   )
 }
 
-function TeamEditor({ serviceId, onSaved, onGoToSongs }: { serviceId: number; onSaved: () => void; onGoToSongs: () => void }) {
+function TeamEditor({ serviceId, onSaved, onGoToSongs, onDirtyChange }: { serviceId: number; onSaved: () => void; onGoToSongs: () => void; onDirtyChange: (dirty: boolean) => void }) {
   const { data, setData, error, loading, reload } = useApi<ScaleData>(`/api/admin/services/${serviceId}/scale`)
   const instruments = useApi<Instrument[]>('/api/admin/instruments')
   const [slots, setSlots] = useState<Slot[]>([])
@@ -123,6 +149,11 @@ function TeamEditor({ serviceId, onSaved, onGoToSongs }: { serviceId: number; on
   }, [data])
 
   const byId = useMemo(() => new Map(data?.candidates.map((c) => [c.id, c]) ?? []), [data])
+  // Nomes também de quem já está na escala mas foi desativado (não aparece entre os candidatos).
+  const names = useMemo(() => new Map(data?.assignments.map((a) => [a.userId, a.fullName]) ?? []), [data])
+  const original = useMemo(() => JSON.stringify(data?.assignments.map((a) => ({ userId: a.userId, instrumentId: a.instrumentId })) ?? []), [data])
+  const dirty = !!data && JSON.stringify(slots) !== original
+  useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange])
   const functions = useMemo(() => {
     const used = new Set(slots.map((s) => s.instrumentId))
     return (instruments.data ?? []).filter((i) => i.active || used.has(i.id))
@@ -133,8 +164,6 @@ function TeamEditor({ serviceId, onSaved, onGoToSongs }: { serviceId: number; on
   if (error) return <div className="p-5"><ErrorState message={error} onRetry={reload} /></div>
   if (!data) return null
 
-  const original = JSON.stringify(data.assignments.map((a) => ({ userId: a.userId, instrumentId: a.instrumentId })))
-  const dirty = JSON.stringify(slots) !== original
   const published = data.service.scaleStatus === 'PUBLISHED'
 
   /** Instrumento (exceto vocal) em que o músico já está neste culto. */
@@ -146,7 +175,7 @@ function TeamEditor({ serviceId, onSaved, onGoToSongs }: { serviceId: number; on
   const add = (userId: number, instrumentId: number) => {
     if (slots.some((s) => s.userId === userId && s.instrumentId === instrumentId)) return toast.error('Este músico já está nesta função.')
     if (!vocalIds.has(instrumentId) && instrumentOf(userId)) {
-      return toast.error(`${byId.get(userId)?.fullName} já está no ${instrumentOf(userId)}. Cada músico toca um instrumento por culto (o vocal pode ser acumulado).`)
+      return toast.error(`${byId.get(userId)?.fullName ?? names.get(userId)} já está no ${instrumentOf(userId)}. Cada músico toca um instrumento por culto (o vocal pode ser acumulado).`)
     }
     setSlots([...slots, { userId, instrumentId }])
   }
@@ -221,8 +250,9 @@ function TeamEditor({ serviceId, onSaved, onGoToSongs }: { serviceId: number; on
                         className={cx('inline-flex h-9 items-center gap-2 rounded-lg pr-1 pl-3 text-sm font-semibold ring-1 ring-inset', st === 'AVAILABLE' ? 'bg-emerald-50 text-emerald-800 ring-emerald-200' : st === 'UNAVAILABLE' ? 'bg-red-50 text-red-800 ring-red-200' : 'bg-slate-50 text-slate-700 ring-slate-200')}
                       >
                         {st !== 'AVAILABLE' && <AlertTriangle className="size-3.5" aria-label={STATUS_LABEL[st]} />}
-                        {m?.fullName ?? 'Músico'}
-                        <button onClick={() => remove(s)} className="rounded p-1 hover:bg-black/5" aria-label={`Remover ${m?.fullName} de ${f.name}`}><X className="size-3.5" /></button>
+                        {m?.fullName ?? names.get(s.userId) ?? 'Músico'}
+                        {!m && <span className="text-xs font-normal">(desativado)</span>}
+                        <button onClick={() => remove(s)} className="rounded p-1 hover:bg-black/5" aria-label={`Remover ${m?.fullName ?? names.get(s.userId)} de ${f.name}`}><X className="size-3.5" /></button>
                       </motion.span>
                     )
                   })}
@@ -269,33 +299,86 @@ function TeamEditor({ serviceId, onSaved, onGoToSongs }: { serviceId: number; on
 }
 
 function AddSelect({ options, onPick, label, busyWith }: { options: MusicianAvailability[]; onPick: (id: number) => void; label: string; busyWith: (userId: number) => string | null }) {
+  const [open, setOpen] = useState(false)
+  const root = useRef<HTMLDivElement>(null)
   const busy = options.filter((o) => busyWith(o.id))
   const free = options.filter((o) => !busyWith(o.id))
-  const groups: [AvailabilityStatus, string][] = [['AVAILABLE', 'Disponíveis'], ['PENDING', 'Não responderam'], ['UNAVAILABLE', 'Indisponíveis']]
+  const groups: [AvailabilityStatus, string, string][] = [
+    ['AVAILABLE', 'Disponíveis', 'bg-emerald-500'],
+    ['PENDING', 'Não responderam', 'bg-slate-400'],
+    ['UNAVAILABLE', 'Indisponíveis', 'bg-red-500'],
+  ]
+
+  const close = useCallback(() => setOpen(false), [])
+  useEffect(() => {
+    if (!open) return
+    const onDown = (e: MouseEvent) => !root.current?.contains(e.target as Node) && close()
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close()
+    document.addEventListener('mousedown', onDown)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', onDown)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [open, close])
+
   return (
-    <div className="relative">
-      <select
+    <div ref={root} className="relative">
+      <button
+        type="button"
         aria-label={label}
-        value=""
-        onChange={(e) => e.target.value && onPick(Number(e.target.value))}
-        className="h-9 cursor-pointer appearance-none rounded-lg border border-dashed border-slate-300 bg-white pr-3 pl-8 text-sm font-medium text-slate-600 transition-colors hover:border-navy-500 hover:text-navy-900 focus:ring-2 focus:ring-navy-500 focus:outline-none"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-dashed border-slate-300 bg-white px-3 text-sm font-medium text-slate-600 transition-colors hover:border-navy-500 hover:text-navy-900"
       >
-        <option value="">Adicionar</option>
-        {groups.map(([status, title]) => {
-          const list = free.filter((o) => o.status === status)
-          return list.length ? (
-            <optgroup key={status} label={title}>
-              {list.map((o) => <option key={o.id} value={o.id}>{o.fullName}</option>)}
-            </optgroup>
-          ) : null
-        })}
-        {busy.length > 0 && (
-          <optgroup label="Já em outro instrumento">
-            {busy.map((o) => <option key={o.id} value={o.id} disabled>{o.fullName} ({busyWith(o.id)})</option>)}
-          </optgroup>
+        <Plus className="size-4" /> Adicionar
+      </button>
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            role="menu"
+            initial={{ opacity: 0, y: -4, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -4, scale: 0.97 }}
+            transition={{ duration: 0.15 }}
+            className="absolute left-0 z-30 mt-1.5 max-h-72 w-64 origin-top-left overflow-y-auto rounded-xl bg-white p-1.5 shadow-(--shadow-pop)"
+          >
+            {free.length === 0 && busy.length === 0 && <p className="px-3 py-2 text-sm text-slate-500">Ninguém com essa habilidade.</p>}
+            {groups.map(([status, title, dot]) => {
+              const list = free.filter((o) => o.status === status)
+              return list.length ? (
+                <div key={status} className="py-1">
+                  <p className="px-2.5 pb-1 text-[11px] font-bold tracking-wider text-slate-400 uppercase">{title}</p>
+                  {list.map((o) => (
+                    <button
+                      key={o.id}
+                      role="menuitem"
+                      type="button"
+                      onClick={() => {
+                        onPick(o.id)
+                        close()
+                      }}
+                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-sm text-slate-700 hover:bg-navy-50 hover:text-navy-900 focus:bg-navy-50 focus:outline-none"
+                    >
+                      <span className={cx('size-2 shrink-0 rounded-full', dot)} />
+                      {o.fullName}
+                    </button>
+                  ))}
+                </div>
+              ) : null
+            })}
+            {busy.length > 0 && (
+              <div className="border-t border-slate-100 py-1">
+                <p className="px-2.5 pt-1 pb-1 text-[11px] font-bold tracking-wider text-slate-400 uppercase">Já em outro instrumento</p>
+                {busy.map((o) => (
+                  <p key={o.id} className="px-2.5 py-1.5 text-sm text-slate-400">{o.fullName} ({busyWith(o.id)})</p>
+                ))}
+              </div>
+            )}
+          </motion.div>
         )}
-      </select>
-      <Plus className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-slate-400" />
+      </AnimatePresence>
     </div>
   )
 }

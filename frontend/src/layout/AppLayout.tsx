@@ -3,7 +3,7 @@ import {
 } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useState } from 'react'
-import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import { NavLink, useLocation, useOutlet } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { useBand } from '../auth/BandContext'
 import { BrandMark } from '../components/BrandMark'
@@ -77,6 +77,7 @@ export function AppLayout() {
   const { user, logout } = useAuth()
   const [open, setOpen] = useState(false)
   const location = useLocation()
+  const outlet = useOutlet()
   const nav = user?.role === 'ADMIN' ? ADMIN_NAV : MUSICIAN_NAV
 
   useEffect(() => setOpen(false), [location.pathname])
@@ -176,7 +177,7 @@ export function AppLayout() {
               exit={{ opacity: 0, y: -6 }}
               transition={{ duration: 0.22, ease: EASE }}
             >
-              <Outlet />
+              {outlet}
             </motion.div>
           </AnimatePresence>
         </main>

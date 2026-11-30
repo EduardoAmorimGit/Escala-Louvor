@@ -31,7 +31,7 @@ export default function AdminDashboard() {
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Stat label="Músicos cadastrados" value={data.musiciansTotal} icon={<Users className="size-5" />} />
         <Stat label="Músicos ativos" value={data.musiciansActive} icon={<UserCheck className="size-5" />} tone="green" delay={0.05} />
-        <Stat label="Respostas pendentes" value={data.pendingResponses} icon={<CalendarCheck2 className="size-5" />} tone="amber" hint="Sem resposta nos meses abertos" delay={0.1} />
+        <Stat label="Respostas pendentes" value={data.pendingResponses} icon={<CalendarCheck2 className="size-5" />} tone="amber" hint="Músicos sem resposta em algum mês aberto" delay={0.1} />
         <Stat label="Escalas não publicadas" value={data.unpublishedScales} icon={<ClipboardList className="size-5" />} tone="gold" hint="Próximos cultos ativos" delay={0.15} />
       </div>
 
