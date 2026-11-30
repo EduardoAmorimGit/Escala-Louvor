@@ -112,11 +112,14 @@ public class DemoDataSeeder implements ApplicationRunner {
         Map<String, User> musicians = new LinkedHashMap<>();
         for (Demo d : demo) {
             List<Long> ids = new ArrayList<>();
+            if (d.vocal()) {
+                ids.add(instrumentIds.get("Vocal"));
+            }
             for (String instrument : d.instruments()) {
                 ids.add(instrumentIds.get(instrument));
             }
             musicians.put(d.key(), musicianService.createMusician(new MusicianData(d.name(),
-                    d.key() + "@escala.local", DEMO_PASSWORD, ids, d.vocal(), null, d.active())));
+                    d.key() + "@escala.local", DEMO_PASSWORD, ids, null, d.active())));
         }
 
         // Programação do próximo mês (com respostas) e do seguinte (aguardando respostas).
@@ -214,7 +217,7 @@ public class DemoDataSeeder implements ApplicationRunner {
         Set<Long> assigned = new HashSet<>();
         for (String[] member : team) {
             User user = musicians.get(member[0]);
-            requests.add(new AssignmentRequest(user.getId(), member[1] == null ? null : instrumentIds.get(member[1])));
+            requests.add(new AssignmentRequest(user.getId(), instrumentIds.get(member[1] == null ? "Vocal" : member[1])));
             assigned.add(user.getId());
         }
         // Os escalados aparecem como disponíveis naquele culto.

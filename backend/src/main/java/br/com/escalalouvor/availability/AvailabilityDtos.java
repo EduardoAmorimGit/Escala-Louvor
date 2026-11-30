@@ -28,7 +28,7 @@ public final class AvailabilityDtos {
     public record SaveAvailabilityRequest(@NotNull(message = "Informe os cultos selecionados.") List<Long> availableServiceIds) {
     }
 
-    public record MusicianAvailability(Long id, String fullName, boolean singsVocal, List<InstrumentRef> instruments,
+    public record MusicianAvailability(Long id, String fullName, List<InstrumentRef> instruments,
             AvailabilityStatus status) {
     }
 

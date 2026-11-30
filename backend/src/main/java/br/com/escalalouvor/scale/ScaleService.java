@@ -28,8 +28,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class ScaleService {
 
-    public static final String VOCAL = "Vocal";
-
     private final ScaleAssignmentRepository assignments;
     private final ScheduleService scheduleService;
     private final AvailabilityService availabilityService;
@@ -53,7 +51,7 @@ public class ScaleService {
                 .collect(Collectors.toMap(MusicianAvailability::id, MusicianAvailability::status));
         List<AssignmentResponse> current = assignments.findByService(serviceId).stream()
                 .map(a -> new AssignmentResponse(a.getId(), a.getUser().getId(), a.getUser().getFullName(),
-                        a.isVocal() ? null : a.getInstrument().getId(), functionName(a),
+                        a.getInstrument().getId(), functionName(a),
                         statuses.getOrDefault(a.getUser().getId(), AvailabilityStatus.PENDING)))
                 .toList();
         return new ScaleResponse(scheduleService.toResponse(service), current, candidates);
@@ -80,21 +78,23 @@ public class ScaleService {
         }
 
         Map<Long, User> musicians = loadMusicians(requested);
+        Map<Long, Instrument> instrumentCache = new HashMap<>();
+        for (AssignmentRequest r : requested) {
+            instrumentCache.computeIfAbsent(r.instrumentId(), instrumentService::get);
+        }
         Set<Long> withInstrument = new HashSet<>();
         for (AssignmentRequest r : requested) {
-            if (r.instrumentId() != null && !withInstrument.add(r.userId())) {
+            if (!instrumentCache.get(r.instrumentId()).isVocal() && !withInstrument.add(r.userId())) {
                 throw ApiException.badRequest(musicians.get(r.userId()).getFullName()
                         + " já está em outro instrumento neste culto. Cada músico toca apenas um instrumento"
                         + " por culto (o vocal pode ser acumulado).");
             }
         }
-        Map<Long, Instrument> instrumentCache = new HashMap<>();
         assignments.deleteByService(serviceId);
         WorshipService managed = scheduleService.get(serviceId);
         int position = 0;
         for (AssignmentRequest r : requested) {
-            Instrument instrument = r.instrumentId() == null ? null
-                    : instrumentCache.computeIfAbsent(r.instrumentId(), instrumentService::get);
+            Instrument instrument = instrumentCache.get(r.instrumentId());
             assignments.save(new ScaleAssignment(managed, musicians.get(r.userId()), instrument, position++));
         }
         if (status == ScaleStatus.PUBLISHED) {
@@ -124,7 +124,7 @@ public class ScaleService {
     }
 
     public static String functionName(ScaleAssignment assignment) {
-        return assignment.isVocal() ? VOCAL : assignment.getInstrument().getName();
+        return assignment.getInstrument().getName();
     }
 
     private Map<Long, User> loadMusicians(List<AssignmentRequest> requested) {

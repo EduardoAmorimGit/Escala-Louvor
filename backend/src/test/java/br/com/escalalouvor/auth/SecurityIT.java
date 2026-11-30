@@ -55,6 +55,17 @@ class SecurityIT extends IntegrationTest {
     }
 
     @Test
+    void administradorNaoCriaMusicosApenasPeloConvite() throws Exception {
+        String body = """
+                {"fullName":"Criado pelo admin","email":"%s","password":"senha123"}
+                """.formatted(unique("admin-cria"));
+        mvc.perform(post("/api/admin/musicians").header("Authorization", bearer(admin()))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(result -> org.assertj.core.api.Assertions.assertThat(result.getResponse().getStatus())
+                        .isIn(404, 405));
+    }
+
+    @Test
     void administradorAcessaPainel() throws Exception {
         mvc.perform(get("/api/admin/dashboard").header("Authorization", bearer(admin())))
                 .andExpect(status().isOk());
@@ -66,7 +77,7 @@ class SecurityIT extends IntegrationTest {
         User escalado = musician("Escalado", true, List.of());
         User outro = musician("Outro", true, List.of());
 
-        scaleService.save(service.id(), List.of(new AssignmentRequest(escalado.getId(), null)), ScaleStatus.DRAFT);
+        scaleService.save(service.id(), List.of(new AssignmentRequest(escalado.getId(), vocal())), ScaleStatus.DRAFT);
         // Rascunho ainda não é visível nem para quem está escalado.
         mvc.perform(get("/api/me/services/" + service.id()).header("Authorization", bearer(escalado)))
                 .andExpect(status().isNotFound());

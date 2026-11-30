@@ -24,6 +24,10 @@ public class Instrument {
     @Column(nullable = false)
     private boolean active = true;
 
+    /** O instrumento "Vocal" (existe apenas um). */
+    @Column(nullable = false)
+    private boolean vocal;
+
     protected Instrument() {
     }
 
@@ -39,4 +43,5 @@ public class Instrument {
     public void setDisplayOrder(int displayOrder) { this.displayOrder = displayOrder; }
     public boolean isActive() { return active; }
     public void setActive(boolean active) { this.active = active; }
+    public boolean isVocal() { return vocal; }
 }

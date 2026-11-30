@@ -39,9 +39,24 @@ public abstract class IntegrationTest {
         });
     }
 
+    @Autowired
+    protected br.com.escalalouvor.instrument.InstrumentRepository instrumentRepository;
+
+    protected Long instrument(String name) {
+        return instrumentRepository.findAll().stream().filter(i -> i.getName().equals(name)).findFirst()
+                .orElseThrow().getId();
+    }
+
+    protected Long vocal() {
+        return instrument("Vocal");
+    }
+
     protected User musician(String name, boolean vocal, List<Long> instrumentIds) {
-        return musicianService.createMusician(new MusicianData(name, unique(name), "senha123", instrumentIds,
-                vocal, null, true));
+        List<Long> ids = new java.util.ArrayList<>(instrumentIds);
+        if (vocal) {
+            ids.add(vocal());
+        }
+        return musicianService.createMusician(new MusicianData(name, unique(name), "senha123", ids, null, true));
     }
 
     protected User admin() {

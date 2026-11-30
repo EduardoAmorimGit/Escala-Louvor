@@ -59,7 +59,7 @@ public class AuthService {
     public AuthResponse register(RegisterRequest request) {
         bandService.resolveInvite(request.inviteCode());
         User user = musicianService.createMusician(new MusicianData(request.fullName(), request.email(),
-                request.password(), request.instrumentIds(), request.singsVocal(), null, true));
+                request.password(), request.instrumentIds(), null, true));
         return toResponse(user);
     }
 

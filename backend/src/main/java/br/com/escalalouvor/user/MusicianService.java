@@ -32,7 +32,7 @@ public class MusicianService {
     }
 
     public record MusicianData(String fullName, String email, String password, List<Long> instrumentIds,
-            boolean singsVocal, String phone, boolean active) {
+            String phone, boolean active) {
     }
 
     /** Cria sempre um usuário com perfil MUSICIAN. */
@@ -51,7 +51,6 @@ public class MusicianService {
         bands.findFirstByOrderByIdAsc().ifPresent(user::setBand);
         users.save(user);
         MusicianProfile profile = new MusicianProfile(user);
-        profile.setSingsVocal(data.singsVocal());
         profile.setPhone(blankToNull(data.phone()));
         profile.replaceInstruments(instrumentService.resolveActive(data.instrumentIds()));
         profiles.save(profile);
@@ -77,25 +76,10 @@ public class MusicianService {
     }
 
     @Transactional
-    public MusicianResponse adminCreate(AdminMusicianRequest request) {
-        User user = createMusician(new MusicianData(request.fullName(), request.email(), request.password(),
-                request.instrumentIds(), request.singsVocal(), request.phone(),
-                request.active() == null || request.active()));
-        return MusicianResponse.of(profile(user.getId()));
-    }
-
-    @Transactional
     public MusicianResponse adminUpdate(Long userId, AdminMusicianRequest request) {
         MusicianProfile profile = profile(userId);
         User user = profile.getUser();
-        applyCommon(profile, request.fullName(), request.email(), request.phone(), request.instrumentIds(),
-                request.singsVocal());
-        if (request.password() != null && !request.password().isBlank()) {
-            if (request.password().length() < 6) {
-                throw ApiException.badRequest("A senha deve ter pelo menos 6 caracteres.");
-            }
-            user.setPasswordHash(passwordEncoder.encode(request.password()));
-        }
+        applyCommon(profile, request.fullName(), request.email(), request.phone(), request.instrumentIds());
         if (request.active() != null) {
             user.setActive(request.active());
         }
@@ -112,8 +96,7 @@ public class MusicianService {
     @Transactional
     public MusicianResponse updateOwnProfile(Long userId, ProfileRequest request) {
         MusicianProfile profile = profile(userId);
-        applyCommon(profile, request.fullName(), request.email(), request.phone(), request.instrumentIds(),
-                request.singsVocal());
+        applyCommon(profile, request.fullName(), request.email(), request.phone(), request.instrumentIds());
         return MusicianResponse.of(profile);
     }
 
@@ -127,7 +110,7 @@ public class MusicianService {
     }
 
     private void applyCommon(MusicianProfile profile, String fullName, String email, String phone,
-            List<Long> instrumentIds, boolean singsVocal) {
+            List<Long> instrumentIds) {
         User user = profile.getUser();
         String normalized = normalizeEmail(email);
         if (users.existsByEmailIgnoreCaseAndIdNot(normalized, user.getId())) {
@@ -136,7 +119,6 @@ public class MusicianService {
         user.setFullName(fullName.trim());
         user.setEmail(normalized);
         profile.setPhone(blankToNull(phone));
-        profile.setSingsVocal(singsVocal);
         profile.replaceInstruments(instrumentService.resolveActive(instrumentIds));
     }
 

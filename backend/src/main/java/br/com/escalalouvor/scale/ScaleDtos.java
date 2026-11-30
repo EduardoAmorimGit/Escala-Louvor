@@ -13,7 +13,6 @@ public final class ScaleDtos {
     private ScaleDtos() {
     }
 
-    /** instrumentId nulo = vocal. */
     public record AssignmentResponse(Long id, Long userId, String fullName, Long instrumentId, String functionName,
             AvailabilityStatus availability) {
     }
@@ -22,7 +21,8 @@ public final class ScaleDtos {
             List<MusicianAvailability> candidates) {
     }
 
-    public record AssignmentRequest(@NotNull(message = "Selecione o músico.") Long userId, Long instrumentId) {
+    public record AssignmentRequest(@NotNull(message = "Selecione o músico.") Long userId,
+            @NotNull(message = "Selecione a função.") Long instrumentId) {
     }
 
     public record SaveScaleRequest(

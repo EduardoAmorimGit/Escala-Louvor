@@ -14,7 +14,7 @@ public final class MusicianDtos {
     }
 
     public record MusicianResponse(Long id, String fullName, String email, String phone, boolean active,
-            boolean singsVocal, List<InstrumentRef> instruments, Instant createdAt) {
+            List<InstrumentRef> instruments, Instant createdAt) {
 
         public static MusicianResponse of(MusicianProfile profile) {
             User user = profile.getUser();
@@ -23,18 +23,19 @@ public final class MusicianDtos {
                     .map(InstrumentRef::of)
                     .toList();
             return new MusicianResponse(user.getId(), user.getFullName(), user.getEmail(), profile.getPhone(),
-                    user.isActive(), profile.isSingsVocal(), instruments, user.getCreatedAt());
+                    user.isActive(), instruments, user.getCreatedAt());
         }
     }
 
-    /** Criação/edição pelo administrador. Na edição, senha em branco mantém a atual. */
+    /**
+     * Edição pelo administrador. O administrador não cria músicos nem define senhas: o músico
+     * cria o próprio acesso pelo link de convite.
+     */
     public record AdminMusicianRequest(
             @NotBlank(message = "Informe o nome completo.") @Size(max = 120, message = "Nome muito longo.") String fullName,
             @NotBlank(message = "Informe o e-mail.") @Email(message = "E-mail inválido.") @Size(max = 160) String email,
-            @Size(max = 72, message = "Senha muito longa.") String password,
             @Size(max = 30, message = "Telefone muito longo.") String phone,
             List<Long> instrumentIds,
-            boolean singsVocal,
             Boolean active) {
     }
 
@@ -46,8 +47,7 @@ public final class MusicianDtos {
             @NotBlank(message = "Informe o nome completo.") @Size(max = 120, message = "Nome muito longo.") String fullName,
             @NotBlank(message = "Informe o e-mail.") @Email(message = "E-mail inválido.") @Size(max = 160) String email,
             @Size(max = 30, message = "Telefone muito longo.") String phone,
-            List<Long> instrumentIds,
-            boolean singsVocal) {
+            List<Long> instrumentIds) {
     }
 
     public record PasswordChangeRequest(

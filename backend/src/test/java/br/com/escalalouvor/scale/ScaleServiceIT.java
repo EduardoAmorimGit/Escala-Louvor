@@ -38,7 +38,7 @@ class ScaleServiceIT extends IntegrationTest {
                 new AssignmentRequest(ana.getId(), teclado)), ScaleStatus.DRAFT))
                 .isInstanceOf(ApiException.class);
 
-        ScaleResponse saved = scaleService.save(service.id(), List.of(new AssignmentRequest(ana.getId(), null),
+        ScaleResponse saved = scaleService.save(service.id(), List.of(new AssignmentRequest(ana.getId(), vocal()),
                 new AssignmentRequest(ana.getId(), teclado)), ScaleStatus.PUBLISHED);
 
         assertThat(saved.assignments()).extracting(ScaleDtos.AssignmentResponse::functionName)
@@ -60,7 +60,7 @@ class ScaleServiceIT extends IntegrationTest {
 
         // Instrumento + vocal continua permitido.
         ScaleResponse saved = scaleService.save(service.id(), List.of(new AssignmentRequest(joao.getId(), violao),
-                new AssignmentRequest(joao.getId(), null)), ScaleStatus.DRAFT);
+                new AssignmentRequest(joao.getId(), vocal())), ScaleStatus.DRAFT);
         assertThat(saved.assignments()).hasSize(2);
     }
 
