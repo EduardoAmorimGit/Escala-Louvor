@@ -139,6 +139,7 @@ function MyKey({ serviceId, item, me, onSaved }: { serviceId: number; item: Repe
     <span className="inline-flex items-center gap-2 rounded-full bg-navy-900 py-1 pr-1 pl-3 text-white">
       <Mic className="size-3.5 text-gold-300" />
       <span className="text-sm font-semibold">Seu tom</span>
+      <span className="w-16 shrink-0">
       <Input
         value={value}
         onChange={(e) => setValue(e.target.value)}
@@ -146,8 +147,9 @@ function MyKey({ serviceId, item, me, onSaved }: { serviceId: number; item: Repe
         placeholder={item.originalKey ?? 'Tom'}
         maxLength={10}
         aria-label={`Seu tom em ${item.title}`}
-        className="h-7 w-16 rounded-full px-2 text-center text-sm font-bold"
+        className="h-7 rounded-full px-2 text-center text-sm font-bold text-navy-900"
       />
+      </span>
       {changed && (
         <Button size="sm" variant="gold" onClick={save} loading={saving} className="h-7 rounded-full px-2.5" aria-label="Salvar meu tom">
           <Check className="size-3.5" />

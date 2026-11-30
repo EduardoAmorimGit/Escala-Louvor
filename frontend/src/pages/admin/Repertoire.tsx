@@ -191,14 +191,16 @@ export function RepertoireEditor({ serviceId, scaleVersion, onSaved, onDirtyChan
                                     <p className="truncate text-sm font-semibold text-navy-900">{person?.fullName ?? 'Cantor'}</p>
                                     <p className="text-[11px] text-slate-500">{last ? `Último tom: ${last}` : 'Primeira vez nesta música'}</p>
                                   </div>
+                                  <div className="w-20 shrink-0">
                                   <Input
                                     value={sg.key}
                                     onChange={(e) => update(r.key, { singers: r.singers.map((x) => (x.userId === sg.userId ? { ...x, key: e.target.value } : x)) })}
                                     placeholder={song?.originalKey ?? 'Tom'}
                                     maxLength={10}
                                     aria-label={`Tom de ${person?.fullName ?? 'cantor'}`}
-                                    className="h-9 w-20 text-center font-semibold"
+                                    className="h-9 text-center font-semibold"
                                   />
+                                  </div>
                                 </div>
                               )
                             })}
