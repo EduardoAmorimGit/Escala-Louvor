@@ -3,6 +3,7 @@ package br.com.escalalouvor.seed;
 import br.com.escalalouvor.availability.Availability;
 import br.com.escalalouvor.availability.AvailabilityRepository;
 import br.com.escalalouvor.instrument.InstrumentRepository;
+import br.com.escalalouvor.repertoire.RepertoireDtos;
 import br.com.escalalouvor.repertoire.RepertoireDtos.RepertoireItemRequest;
 import br.com.escalalouvor.repertoire.RepertoireService;
 import br.com.escalalouvor.scale.ScaleDtos.AssignmentRequest;
@@ -266,6 +267,7 @@ public class DemoDataSeeder implements ApplicationRunner {
 
     private static RepertoireItemRequest item(Map<String, Long> songIds, String title, String key,
             List<Long> vocalistIds) {
-        return new RepertoireItemRequest(songIds.get(title), key, null, null, vocalistIds);
+        return new RepertoireItemRequest(songIds.get(title), null, null, null,
+                vocalistIds.stream().map(id -> new RepertoireDtos.VocalistRequest(id, key)).toList());
     }
 }
