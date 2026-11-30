@@ -1,0 +1,214 @@
+export type Role = 'ADMIN' | 'MUSICIAN'
+export type ScaleStatus = 'DRAFT' | 'PUBLISHED'
+export type AvailabilityStatus = 'AVAILABLE' | 'UNAVAILABLE' | 'PENDING'
+
+export interface AuthUser {
+  id: number
+  fullName: string
+  email: string
+  role: Role
+}
+
+export interface AuthResponse {
+  token: string
+  expiresAt: string
+  user: AuthUser
+}
+
+export interface Instrument {
+  id: number
+  name: string
+  displayOrder: number
+  active: boolean
+  vocal: boolean
+}
+
+export interface InstrumentRef {
+  id: number
+  name: string
+  vocal: boolean
+}
+
+export interface Musician {
+  id: number
+  fullName: string
+  email: string
+  phone: string | null
+  active: boolean
+  instruments: InstrumentRef[]
+  createdAt: string
+}
+
+export interface Service {
+  id: number
+  date: string
+  time: string
+  dayOfWeek: string
+  dayLabel: string
+  description: string
+  notes: string | null
+  active: boolean
+  scaleStatus: ScaleStatus
+  publishedAt: string | null
+  assignmentCount: number
+  songCount: number
+}
+
+export interface MonthData {
+  year: number
+  month: number
+  generated: boolean
+  availabilityOpen: boolean
+  activeCount: number
+  inactiveCount: number
+  services: Service[]
+}
+
+export interface GenerateResult {
+  created: number
+  skipped: number
+  month: MonthData
+}
+
+export interface OpenMonth {
+  year: number
+  month: number
+}
+
+export interface MyServiceAvailability {
+  serviceId: number
+  date: string
+  time: string
+  dayLabel: string
+  description: string
+  available: boolean | null
+}
+
+export interface MyMonthAvailability {
+  year: number
+  month: number
+  open: boolean
+  responded: boolean
+  lastUpdate: string | null
+  services: MyServiceAvailability[]
+}
+
+export interface MusicianAvailability {
+  id: number
+  fullName: string
+  instruments: InstrumentRef[]
+  status: AvailabilityStatus
+}
+
+export interface SkillGroup {
+  instrumentId: number
+  name: string
+  musicians: MusicianAvailability[]
+}
+
+export interface ServiceAvailability {
+  service: Service
+  availableBySkill: SkillGroup[]
+  musicians: MusicianAvailability[]
+  availableCount: number
+  unavailableCount: number
+  pendingCount: number
+}
+
+export interface MonthAvailabilityOverview {
+  year: number
+  month: number
+  generated: boolean
+  availabilityOpen: boolean
+  activeMusicians: number
+  musiciansPending: number
+  services: { service: Service; availableCount: number; unavailableCount: number; pendingCount: number }[]
+  musicians: { id: number; fullName: string; availableCount: number; unavailableCount: number; pendingCount: number }[]
+}
+
+export interface Assignment {
+  id: number
+  userId: number
+  fullName: string
+  instrumentId: number
+  functionName: string
+  vocal: boolean
+  userActive: boolean
+  availability: AvailabilityStatus
+}
+
+export interface ScaleData {
+  service: Service
+  assignments: Assignment[]
+  candidates: MusicianAvailability[]
+}
+
+export interface Song {
+  id: number
+  title: string
+  artist: string | null
+  originalKey: string | null
+  link: string | null
+  notes: string | null
+}
+
+export interface PersonRef {
+  id: number
+  fullName: string
+}
+
+export interface RepertoireItem {
+  id: number
+  position: number
+  songId: number
+  title: string
+  artist: string | null
+  originalKey: string | null
+  key: string | null
+  link: string | null
+  notes: string | null
+  vocalists: PersonRef[]
+}
+
+export interface TeamMember {
+  userId: number
+  fullName: string
+  functions: { name: string; vocal: boolean }[]
+}
+
+export interface ServiceDetail {
+  service: Service
+  team: TeamMember[]
+  repertoire: RepertoireItem[]
+  myFunctions: string[]
+}
+
+export interface MyScaleEntry {
+  service: Service
+  myFunctions: string[]
+  teamSize: number
+  songCount: number
+}
+
+export interface OpenMonthStatus {
+  year: number
+  month: number
+  pendingMusicians: number
+  responded: boolean
+}
+
+export interface AdminDashboard {
+  upcomingServices: Service[]
+  musiciansTotal: number
+  musiciansActive: number
+  pendingResponses: number
+  unpublishedScales: number
+  openMonths: OpenMonthStatus[]
+}
+
+export interface MusicianDashboard {
+  nextScale: MyScaleEntry | null
+  publishedScales: MyScaleEntry[]
+  openMonths: OpenMonthStatus[]
+  notices: { level: 'info' | 'warning'; message: string }[]
+}

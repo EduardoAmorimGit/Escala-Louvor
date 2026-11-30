@@ -40,8 +40,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class AvailabilityService {
 
-    public static final Long VOCAL_GROUP_ID = 0L;
-
     private final MonthScheduleRepository months;
     private final WorshipServiceRepository services;
     private final AvailabilityRepository availabilities;
@@ -80,7 +78,9 @@ public class AvailabilityService {
         }
         List<WorshipService> active = services.findActiveByMonth(schedule.getId());
         Map<Long, Availability> answers = answersOf(userId, active);
+        boolean open = schedule.isAvailabilityOpen();
         List<MyServiceAvailability> rows = active.stream()
+                .filter(s -> open || answers.containsKey(s.getId()))
                 .map(s -> {
                     Availability answer = answers.get(s.getId());
                     return new MyServiceAvailability(s.getId(), s.getServiceDate(), s.getStartTime(),
@@ -176,9 +176,6 @@ public class AvailabilityService {
                     .filter(m -> m.instruments().stream().anyMatch(i -> i.id().equals(instrument.getId())))
                     .toList()));
         }
-        groups.add(new SkillGroup(VOCAL_GROUP_ID, "Vocal", musicians.stream()
-                .filter(m -> m.status() == AvailabilityStatus.AVAILABLE && m.singsVocal())
-                .toList()));
 
         return new ServiceAvailabilityResponse(scheduleService.toResponse(service), groups, musicians,
                 count(musicians, AvailabilityStatus.AVAILABLE), count(musicians, AvailabilityStatus.UNAVAILABLE),
@@ -199,7 +196,7 @@ public class AvailabilityService {
                             .sorted(Comparator.comparingInt(Instrument::getDisplayOrder))
                             .map(InstrumentRef::of).toList();
                     return new MusicianAvailability(p.getUser().getId(), p.getUser().getFullName(),
-                            p.isSingsVocal(), refs, status);
+                            refs, status);
                 })
                 .toList();
     }

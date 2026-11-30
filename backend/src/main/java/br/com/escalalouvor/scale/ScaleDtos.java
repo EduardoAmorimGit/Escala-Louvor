@@ -13,20 +13,22 @@ public final class ScaleDtos {
     private ScaleDtos() {
     }
 
-    /** instrumentId nulo = vocal. */
     public record AssignmentResponse(Long id, Long userId, String fullName, Long instrumentId, String functionName,
-            AvailabilityStatus availability) {
+            boolean vocal, boolean userActive, AvailabilityStatus availability) {
     }
 
     public record ScaleResponse(ServiceResponse service, List<AssignmentResponse> assignments,
             List<MusicianAvailability> candidates) {
     }
 
-    public record AssignmentRequest(@NotNull(message = "Selecione o músico.") Long userId, Long instrumentId) {
+    public record AssignmentRequest(@NotNull(message = "Selecione o músico.") Long userId,
+            @NotNull(message = "Selecione a função.") Long instrumentId) {
     }
 
     public record SaveScaleRequest(
-            @NotNull(message = "Informe a lista de integrantes.") List<@Valid AssignmentRequest> assignments,
+            @NotNull(message = "Informe a lista de integrantes.")
+            @jakarta.validation.constraints.Size(max = 60, message = "Escala com integrantes demais.")
+            List<@NotNull(message = "Integrante inválido.") @Valid AssignmentRequest> assignments,
             @NotNull(message = "Informe o status da escala.") ScaleStatus status) {
     }
 

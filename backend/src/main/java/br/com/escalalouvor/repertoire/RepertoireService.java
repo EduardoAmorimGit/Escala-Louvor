@@ -50,9 +50,13 @@ public class RepertoireService {
         WorshipService service = scheduleService.get(serviceId);
         Map<Long, Song> songMap = songs.findAllById(items.stream().map(RepertoireItemRequest::songId).toList())
                 .stream().collect(Collectors.toMap(Song::getId, Function.identity()));
-        Map<Long, MusicianProfile> vocalists = profiles.findActiveWithDetails().stream()
+        Map<Long, User> vocalists = profiles.findActiveWithDetails().stream()
                 .filter(MusicianProfile::isSingsVocal)
-                .collect(Collectors.toMap(p -> p.getUser().getId(), Function.identity()));
+                .collect(Collectors.toMap(p -> p.getUser().getId(), MusicianProfile::getUser));
+        // Quem já estava como vocalista neste culto continua aceito, mesmo se foi desativado depois.
+        for (ServiceSong existing : serviceSongs.findByService(serviceId)) {
+            existing.getVocalists().forEach(u -> vocalists.putIfAbsent(u.getId(), u));
+        }
 
         for (RepertoireItemRequest item : items) {
             if (!songMap.containsKey(item.songId())) {
@@ -78,7 +82,7 @@ public class RepertoireService {
             entry.setNotes(blankToNull(item.notes()));
             if (item.vocalistIds() != null) {
                 for (Long id : new HashSet<>(item.vocalistIds())) {
-                    entry.getVocalists().add(vocalists.get(id).getUser());
+                    entry.getVocalists().add(vocalists.get(id));
                 }
             }
             serviceSongs.save(entry);

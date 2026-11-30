@@ -51,15 +51,18 @@ public class DashboardService {
     public AdminDashboard admin() {
         LocalDate today = LocalDate.now(clock);
         List<OpenMonthStatus> open = new ArrayList<>();
-        long pending = 0;
+        // Músicos (distintos) que ainda não responderam algum mês aberto.
+        java.util.Set<Long> pending = new java.util.HashSet<>();
         for (OpenMonth m : availabilityService.openMonths()) {
             MonthAvailabilityOverview overview = availabilityService.overview(m.year(), m.month());
             open.add(new OpenMonthStatus(m.year(), m.month(), overview.musiciansPending(), false));
-            pending += overview.musiciansPending();
+            overview.musicians().stream()
+                    .filter(mu -> mu.availableCount() + mu.unavailableCount() == 0)
+                    .forEach(mu -> pending.add(mu.id()));
         }
         return new AdminDashboard(
                 services.findUpcomingActive(today).stream().limit(6).map(scheduleService::toResponse).toList(),
-                users.countByRole(Role.MUSICIAN), users.countByRoleAndActiveTrue(Role.MUSICIAN), pending,
+                users.countByRole(Role.MUSICIAN), users.countByRoleAndActiveTrue(Role.MUSICIAN), pending.size(),
                 services.countUpcomingUnpublished(today), open);
     }
 

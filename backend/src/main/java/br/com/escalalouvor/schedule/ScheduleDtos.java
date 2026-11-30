@@ -29,7 +29,7 @@ public final class ScheduleDtos {
     public record GenerateResponse(int created, int skipped, MonthResponse month) {
     }
 
-    public record AvailabilityWindowRequest(boolean open) {
+    public record AvailabilityWindowRequest(@jakarta.validation.constraints.NotNull(message = "Informe se o período fica aberto.") Boolean open) {
     }
 
     public record ServiceUpdateRequest(

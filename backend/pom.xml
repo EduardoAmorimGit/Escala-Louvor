@@ -87,6 +87,10 @@
 				<groupId>org.apache.maven.plugins</groupId>
 				<artifactId>maven-surefire-plugin</artifactId>
 				<configuration>
+					<includes>
+						<include>**/*Test.java</include>
+						<include>**/*IT.java</include>
+					</includes>
 					<systemPropertyVariables>
 						<!-- Os testes nunca leem o .env do desenvolvedor. -->
 						<ESCALA_ENV_FILE>target/no-env-in-tests</ESCALA_ENV_FILE>
