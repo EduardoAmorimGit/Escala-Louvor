@@ -38,6 +38,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class})
     ResponseEntity<ApiError> handleUnreadable(Exception ex) {
+        log.debug("Requisição inválida: {}", ex.getMessage());
         return ResponseEntity.badRequest().body(ApiError.of(HttpStatus.BAD_REQUEST, "Requisição inválida."));
     }
 

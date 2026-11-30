@@ -1,0 +1,98 @@
+package br.com.escalalouvor.auth;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import br.com.escalalouvor.IntegrationTest;
+import br.com.escalalouvor.scale.ScaleDtos.AssignmentRequest;
+import br.com.escalalouvor.scale.ScaleService;
+import br.com.escalalouvor.schedule.ScaleStatus;
+import br.com.escalalouvor.schedule.ScheduleDtos.ServiceResponse;
+import br.com.escalalouvor.schedule.ScheduleService;
+import br.com.escalalouvor.user.User;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+
+@AutoConfigureMockMvc
+class SecurityIT extends IntegrationTest {
+
+    @Autowired
+    MockMvc mvc;
+
+    @Autowired
+    TokenService tokenService;
+
+    @Autowired
+    ScheduleService scheduleService;
+
+    @Autowired
+    ScaleService scaleService;
+
+    @Test
+    void cadastroPublicoSempreCriaMusicoMesmoPedindoAdmin() throws Exception {
+        String body = """
+                {"fullName":"Novo","email":"%s","password":"senha123","role":"ADMIN"}
+                """.formatted(unique("novo"));
+        mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.user.role").value("MUSICIAN"));
+    }
+
+    @Test
+    void musicoNaoAcessaRotasAdministrativas() throws Exception {
+        User musician = musician("Sem Acesso", false, List.of());
+        mvc.perform(get("/api/admin/musicians").header("Authorization", bearer(musician)))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/admin/musicians")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void administradorAcessaPainel() throws Exception {
+        mvc.perform(get("/api/admin/dashboard").header("Authorization", bearer(admin())))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void repertorioSoParaMusicoEscaladoEmEscalaPublicada() throws Exception {
+        ServiceResponse service = scheduleService.generate(2033, 3).month().services().get(0);
+        User escalado = musician("Escalado", true, List.of());
+        User outro = musician("Outro", true, List.of());
+
+        scaleService.save(service.id(), List.of(new AssignmentRequest(escalado.getId(), null)), ScaleStatus.DRAFT);
+        // Rascunho ainda não é visível nem para quem está escalado.
+        mvc.perform(get("/api/me/services/" + service.id()).header("Authorization", bearer(escalado)))
+                .andExpect(status().isNotFound());
+
+        scaleService.setStatus(service.id(), ScaleStatus.PUBLISHED);
+        mvc.perform(get("/api/me/services/" + service.id()).header("Authorization", bearer(escalado)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.myFunctions[0]").value("Vocal"));
+        mvc.perform(get("/api/me/services/" + service.id()).header("Authorization", bearer(outro)))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void loginRecusaSenhaErradaEContaDesativada() throws Exception {
+        User musician = musician("Login Teste", false, List.of());
+        String wrong = """
+                {"email":"%s","password":"errada"}""".formatted(musician.getEmail());
+        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content(wrong))
+                .andExpect(status().isUnauthorized());
+
+        musicianService.setActive(musician.getId(), false);
+        String right = """
+                {"email":"%s","password":"senha123"}""".formatted(musician.getEmail());
+        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content(right))
+                .andExpect(status().isForbidden());
+    }
+
+    private String bearer(User user) {
+        return "Bearer " + tokenService.issue(user).value();
+    }
+}
