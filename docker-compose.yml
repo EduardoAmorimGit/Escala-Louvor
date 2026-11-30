@@ -1,0 +1,22 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: escala-louvor-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:-escala_louvor}
+      POSTGRES_USER: ${DB_USERNAME:-escala}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-escala}
+      TZ: America/Sao_Paulo
+    ports:
+      - "${DB_PORT:-5434}:5432"
+    volumes:
+      - escala-louvor-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-escala} -d ${DB_NAME:-escala_louvor}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  escala-louvor-pgdata:

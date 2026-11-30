@@ -1,0 +1,33 @@
+package br.com.escalalouvor.auth;
+
+import br.com.escalalouvor.user.Role;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+import java.time.Instant;
+import java.util.List;
+
+public final class AuthDtos {
+
+    private AuthDtos() {
+    }
+
+    public record LoginRequest(
+            @NotBlank(message = "Informe o e-mail.") @Email(message = "E-mail inválido.") String email,
+            @NotBlank(message = "Informe a senha.") String password) {
+    }
+
+    public record RegisterRequest(
+            @NotBlank(message = "Informe o nome completo.") @Size(max = 120, message = "Nome muito longo.") String fullName,
+            @NotBlank(message = "Informe o e-mail.") @Email(message = "E-mail inválido.") @Size(max = 160) String email,
+            @NotBlank(message = "Informe a senha.") @Size(min = 6, max = 72, message = "A senha deve ter entre 6 e 72 caracteres.") String password,
+            List<Long> instrumentIds,
+            boolean singsVocal) {
+    }
+
+    public record AuthUser(Long id, String fullName, String email, Role role) {
+    }
+
+    public record AuthResponse(String token, Instant expiresAt, AuthUser user) {
+    }
+}

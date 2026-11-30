@@ -1,0 +1,21 @@
+package br.com.escalalouvor.scale;
+
+import br.com.escalalouvor.repertoire.RepertoireDtos.RepertoireItem;
+import br.com.escalalouvor.schedule.ScheduleDtos.ServiceResponse;
+import java.util.List;
+
+public final class ServiceDetailDtos {
+
+    private ServiceDetailDtos() {
+    }
+
+    public record TeamMember(Long userId, String fullName, List<String> functions) {
+    }
+
+    public record ServiceDetail(ServiceResponse service, List<TeamMember> team, List<RepertoireItem> repertoire,
+            List<String> myFunctions) {
+    }
+
+    public record MyScaleEntry(ServiceResponse service, List<String> myFunctions, int teamSize, int songCount) {
+    }
+}
