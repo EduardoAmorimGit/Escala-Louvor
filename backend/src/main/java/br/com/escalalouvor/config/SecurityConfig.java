@@ -1,6 +1,12 @@
 package br.com.escalalouvor.config;
 
+import br.com.escalalouvor.user.UserRepository;
 import jakarta.servlet.DispatcherType;
+import java.time.Clock;
+import java.time.Duration;
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
+import org.springframework.security.web.context.SecurityContextHolderFilter;
+import tools.jackson.databind.ObjectMapper;
 import java.util.Arrays;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Value;
@@ -26,8 +32,13 @@ public class SecurityConfig {
     SecurityFilterChain securityFilterChain(HttpSecurity http,
             JsonAuthenticationEntryPoint authenticationEntryPoint,
             JsonAccessDeniedHandler accessDeniedHandler,
-            JwtAuthenticationConverter jwtAuthenticationConverter) throws Exception {
+            JwtAuthenticationConverter jwtAuthenticationConverter,
+            UserRepository users, ObjectMapper objectMapper, Clock clock,
+            @Value("${app.rate-limit.max-requests:10}") int maxRequests,
+            @Value("${app.rate-limit.window:1m}") Duration window) throws Exception {
         http
+                .addFilterAfter(new RateLimitFilter(maxRequests, window, clock, objectMapper), SecurityContextHolderFilter.class)
+                .addFilterAfter(new ActiveUserFilter(users, objectMapper), BearerTokenAuthenticationFilter.class)
                 .csrf(AbstractHttpConfigurer::disable)
                 .cors(Customizer.withDefaults())
                 .formLogin(AbstractHttpConfigurer::disable)

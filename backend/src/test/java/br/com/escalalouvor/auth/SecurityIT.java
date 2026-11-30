@@ -105,6 +105,27 @@ class SecurityIT extends IntegrationTest {
                 .andExpect(status().isForbidden());
     }
 
+    @Test
+    void tokenDeContaDesativadaPerdeAcessoNaHora() throws Exception {
+        User musician = musician("Desativado Depois", false, List.of());
+        String token = bearer(musician);
+        mvc.perform(get("/api/me/profile").header("Authorization", token)).andExpect(status().isOk());
+
+        musicianService.setActive(musician.getId(), false);
+        mvc.perform(get("/api/me/profile").header("Authorization", token)).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/auth/me").header("Authorization", token)).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void corpoVazioNaoDesativaMusico() throws Exception {
+        User musician = musician("Corpo Vazio", false, List.of());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .patch("/api/admin/musicians/" + musician.getId() + "/active")
+                        .header("Authorization", bearer(admin())).contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest());
+        org.assertj.core.api.Assertions.assertThat(users.findById(musician.getId()).orElseThrow().isActive()).isTrue();
+    }
+
     private String bearer(User user) {
         return "Bearer " + tokenService.issue(user).value();
     }
