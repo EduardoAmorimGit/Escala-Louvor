@@ -46,7 +46,7 @@ export default function Login() {
         </Button>
       </form>
       <p className="mt-6 text-center text-sm text-slate-500">
-        Ainda não tem acesso? Peça ao administrador o link de convite da banda.
+        Ainda não tem acesso? Peça ao líder de louvor o link de convite da banda.
       </p>
     </AuthShell>
   )

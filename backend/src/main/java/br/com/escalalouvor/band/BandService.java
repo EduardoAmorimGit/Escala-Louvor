@@ -78,12 +78,12 @@ public class BandService {
     @Transactional(readOnly = true)
     public Band resolveInvite(String code) {
         if (code == null || code.isBlank()) {
-            throw ApiException.badRequest("O cadastro de músicos é feito pelo link de convite da banda. Peça o link ao administrador.");
+            throw ApiException.badRequest("O cadastro de músicos é feito pelo link de convite da banda. Peça o link ao líder de louvor.");
         }
         return bands.findByInviteCode(code.trim())
                 .filter(Band::isInviteActive)
                 .orElseThrow(() -> ApiException.badRequest(
-                        "Este convite é inválido ou foi desativado. Peça um novo link ao administrador."));
+                        "Este convite é inválido ou foi desativado. Peça um novo link ao líder de louvor."));
     }
 
     private Band require() {

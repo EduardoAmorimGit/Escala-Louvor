@@ -19,7 +19,7 @@ export default function AdminDashboard() {
   return (
     <>
       {band.name ? (
-        <Hero eyebrow="Painel administrativo" title={band.name} subtitle="Visão geral da equipe, dos próximos cultos e das escalas.">
+        <Hero eyebrow="Painel do líder de louvor" title={band.name} subtitle="Visão geral da equipe, dos próximos cultos e das escalas.">
           <Link to="/admin/escalas"><Button variant="gold">Montar escala <ArrowRight className="size-4" /></Button></Link>
         </Hero>
       ) : (
