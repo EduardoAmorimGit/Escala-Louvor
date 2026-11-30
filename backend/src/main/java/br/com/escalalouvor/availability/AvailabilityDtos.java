@@ -13,16 +13,21 @@ public final class AvailabilityDtos {
     private AvailabilityDtos() {
     }
 
-    public record OpenMonth(int year, int month) {
+    /** Mês que o músico pode consultar: open = período de disponibilidade aberto. */
+    public record OpenMonth(int year, int month, boolean open) {
     }
 
     /** available: true = disponível, false = indisponível, null = ainda não respondeu. */
     public record MyServiceAvailability(Long serviceId, LocalDate date, LocalTime time, String dayLabel,
-            String description, Boolean available) {
+            String description, Boolean available, List<String> myFunctions) {
     }
 
+    /**
+     * Com o período aberto, lista todos os cultos ativos. Fechado, lista só os cultos em que o
+     * músico está escalado (escala publicada); publishedScales indica se a escala já saiu.
+     */
     public record MyMonthAvailability(int year, int month, boolean open, boolean responded, Instant lastUpdate,
-            List<MyServiceAvailability> services) {
+            long publishedScales, List<MyServiceAvailability> services) {
     }
 
     public record SaveAvailabilityRequest(

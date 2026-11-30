@@ -28,7 +28,7 @@ public class AvailabilityController {
     @GetMapping("/api/me/availability/months")
     List<OpenMonth> openMonths() {
         currentUser.require();
-        return service.openMonths();
+        return service.musicianMonths();
     }
 
     @GetMapping("/api/me/availability/{year}/{month}")

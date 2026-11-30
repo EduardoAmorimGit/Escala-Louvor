@@ -13,6 +13,8 @@ import br.com.escalalouvor.common.ApiException;
 import br.com.escalalouvor.instrument.Instrument;
 import br.com.escalalouvor.instrument.InstrumentDtos.InstrumentRef;
 import br.com.escalalouvor.instrument.InstrumentRepository;
+import br.com.escalalouvor.scale.ScaleAssignment;
+import br.com.escalalouvor.scale.ScaleAssignmentRepository;
 import br.com.escalalouvor.schedule.DayLabels;
 import br.com.escalalouvor.schedule.MonthSchedule;
 import br.com.escalalouvor.schedule.MonthScheduleRepository;
@@ -23,7 +25,9 @@ import br.com.escalalouvor.user.MusicianProfile;
 import br.com.escalalouvor.user.MusicianProfileRepository;
 import br.com.escalalouvor.user.User;
 import br.com.escalalouvor.user.UserRepository;
+import java.time.Clock;
 import java.time.Instant;
+import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -47,10 +51,13 @@ public class AvailabilityService {
     private final InstrumentRepository instruments;
     private final UserRepository users;
     private final ScheduleService scheduleService;
+    private final ScaleAssignmentRepository assignments;
+    private final Clock clock;
 
     public AvailabilityService(MonthScheduleRepository months, WorshipServiceRepository services,
             AvailabilityRepository availabilities, MusicianProfileRepository profiles,
-            InstrumentRepository instruments, UserRepository users, ScheduleService scheduleService) {
+            InstrumentRepository instruments, UserRepository users, ScheduleService scheduleService,
+            ScaleAssignmentRepository assignments, Clock clock) {
         this.months = months;
         this.services = services;
         this.availabilities = availabilities;
@@ -58,6 +65,8 @@ public class AvailabilityService {
         this.instruments = instruments;
         this.users = users;
         this.scheduleService = scheduleService;
+        this.assignments = assignments;
+        this.clock = clock;
     }
 
     // ----- Músico -----
@@ -65,7 +74,18 @@ public class AvailabilityService {
     @Transactional(readOnly = true)
     public List<OpenMonth> openMonths() {
         return months.findByAvailabilityOpenTrueOrderByYearAscMonthAsc().stream()
-                .map(m -> new OpenMonth(m.getYear(), m.getMonth()))
+                .map(m -> new OpenMonth(m.getYear(), m.getMonth(), true))
+                .toList();
+    }
+
+    /** Meses que o músico consulta: os abertos e, a partir do mês atual, os já fechados. */
+    @Transactional(readOnly = true)
+    public List<OpenMonth> musicianMonths() {
+        YearMonth current = YearMonth.now(clock);
+        return months.findAll().stream()
+                .filter(m -> m.isAvailabilityOpen() || !m.getYearMonth().isBefore(current))
+                .sorted(Comparator.comparing(MonthSchedule::getYearMonth))
+                .map(m -> new OpenMonth(m.getYear(), m.getMonth(), m.isAvailabilityOpen()))
                 .toList();
     }
 
@@ -74,24 +94,34 @@ public class AvailabilityService {
     public MyMonthAvailability myMonth(Long userId, int year, int month) {
         MonthSchedule schedule = months.findByYearAndMonth(year, month).orElse(null);
         if (schedule == null) {
-            return new MyMonthAvailability(year, month, false, false, null, List.of());
+            return new MyMonthAvailability(year, month, false, false, null, 0, List.of());
         }
         List<WorshipService> active = services.findActiveByMonth(schedule.getId());
         Map<Long, Availability> answers = answersOf(userId, active);
         boolean open = schedule.isAvailabilityOpen();
+        // Funções do músico em escalas publicadas deste mês.
+        Map<Long, List<String>> myFunctions = new HashMap<>();
+        for (ScaleAssignment a : assignments.findForUserInMonth(userId, schedule.getId())) {
+            if (a.getService().isPublished()) {
+                myFunctions.computeIfAbsent(a.getService().getId(), k -> new ArrayList<>())
+                        .add(a.getInstrument().getName());
+            }
+        }
+        long published = active.stream().filter(WorshipService::isPublished).count();
+        // Fechado o período, o mês mostra só os cultos em que o músico está escalado.
         List<MyServiceAvailability> rows = active.stream()
-                .filter(s -> open || answers.containsKey(s.getId()))
+                .filter(s -> open || myFunctions.containsKey(s.getId()))
                 .map(s -> {
                     Availability answer = answers.get(s.getId());
                     return new MyServiceAvailability(s.getId(), s.getServiceDate(), s.getStartTime(),
                             DayLabels.of(s.getDayOfWeek()), s.getDescription(),
-                            answer == null ? null : answer.isAvailable());
+                            answer == null ? null : answer.isAvailable(),
+                            myFunctions.getOrDefault(s.getId(), List.of()));
                 })
                 .toList();
         Instant lastUpdate = answers.values().stream().map(Availability::getUpdatedAt).filter(Objects::nonNull)
                 .max(Comparator.naturalOrder()).orElse(null);
-        return new MyMonthAvailability(year, month, schedule.isAvailabilityOpen(), !answers.isEmpty(), lastUpdate,
-                rows);
+        return new MyMonthAvailability(year, month, open, !answers.isEmpty(), lastUpdate, published, rows);
     }
 
     /**

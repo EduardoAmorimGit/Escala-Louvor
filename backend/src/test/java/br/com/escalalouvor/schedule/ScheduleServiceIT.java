@@ -101,21 +101,35 @@ class ScheduleServiceIT extends IntegrationTest {
         assertThat(none.services()).allMatch(s -> s.available() == null);
     }
 
+    @Autowired
+    br.com.escalalouvor.scale.ScaleService scaleService;
+
     @Test
-    void mesFechadoMostraSoAsRespostasDoMusico() {
+    void mesFechadoMostraSoOsCultosEmQueOMusicoEstaEscalado() {
         List<ServiceResponse> services = scheduleService.generate(2031, 8).month().services();
-        User musician = musician("Leitor", false, List.of());
-        assertThat(availabilityService.myMonth(musician.getId(), 2031, 8).services()).isEmpty();
-
+        User escalado = musician("Escalado Agosto", true, List.of());
+        User outro = musician("Fora da Escala", true, List.of());
         scheduleService.setAvailabilityOpen(2031, 8, true);
-        availabilityService.save(musician.getId(), 2031, 8, List.of(services.get(0).id()));
-        scheduleService.setAvailabilityOpen(2031, 8, false);
+        assertThat(availabilityService.myMonth(escalado.getId(), 2031, 8).services()).hasSize(services.size());
 
-        MyMonthAvailability closed = availabilityService.myMonth(musician.getId(), 2031, 8);
+        scheduleService.setAvailabilityOpen(2031, 8, false);
+        // Escala ainda não publicada: nada aparece.
+        assertThat(availabilityService.myMonth(escalado.getId(), 2031, 8).services()).isEmpty();
+        assertThat(availabilityService.myMonth(escalado.getId(), 2031, 8).publishedScales()).isZero();
+
+        scaleService.save(services.get(1).id(), List.of(
+                new br.com.escalalouvor.scale.ScaleDtos.AssignmentRequest(escalado.getId(), vocal())),
+                br.com.escalalouvor.schedule.ScaleStatus.PUBLISHED);
+        // Rascunho em outro culto não aparece.
+        scaleService.save(services.get(2).id(), List.of(
+                new br.com.escalalouvor.scale.ScaleDtos.AssignmentRequest(escalado.getId(), vocal())),
+                br.com.escalalouvor.schedule.ScaleStatus.DRAFT);
+
+        MyMonthAvailability closed = availabilityService.myMonth(escalado.getId(), 2031, 8);
         assertThat(closed.open()).isFalse();
-        assertThat(closed.services()).hasSize(services.size());
-        User late = musician("Atrasado Fechado", false, List.of());
-        assertThat(availabilityService.myMonth(late.getId(), 2031, 8).services()).isEmpty();
+        assertThat(closed.services()).extracting(s -> s.serviceId()).containsExactly(services.get(1).id());
+        assertThat(closed.services().get(0).myFunctions()).containsExactly("Vocal");
+        assertThat(availabilityService.myMonth(outro.getId(), 2031, 8).services()).isEmpty();
     }
 
     @Test
