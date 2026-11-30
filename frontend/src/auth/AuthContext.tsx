@@ -17,6 +17,7 @@ export interface RegisterData {
   password: string
   instrumentIds: number[]
   singsVocal: boolean
+  inviteCode: string
 }
 
 const AuthContext = createContext<AuthState | null>(null)

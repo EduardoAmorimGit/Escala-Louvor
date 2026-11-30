@@ -1,41 +1,111 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Fraunces", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, sans-serif;
 
-  --color-navy-950: #081329;
-  --color-navy-900: #0f1f3d;
-  --color-navy-800: #172c52;
-  --color-navy-700: #213b6b;
-  --color-navy-600: #2f4f8a;
-  --color-navy-100: #e3e9f4;
-  --color-navy-50: #f1f4fa;
+  --color-navy-950: #070f22;
+  --color-navy-900: #0d1b38;
+  --color-navy-800: #15284f;
+  --color-navy-700: #1f3a6e;
+  --color-navy-600: #2c5096;
+  --color-navy-500: #3d66b8;
+  --color-navy-100: #e1e8f5;
+  --color-navy-50: #f0f4fb;
 
-  --color-gold-600: #a9821f;
-  --color-gold-500: #c79a2e;
-  --color-gold-400: #d4a93c;
-  --color-gold-100: #f6ecd2;
-  --color-gold-50: #fbf6e9;
+  --color-gold-600: #a37a17;
+  --color-gold-500: #c4962b;
+  --color-gold-400: #dbb04a;
+  --color-gold-300: #e9c97a;
+  --color-gold-100: #f7edd3;
+  --color-gold-50: #fcf7ea;
 
-  --color-canvas: #f6f7fb;
+  --color-canvas: #f4f6fb;
+
+  --shadow-card: 0 1px 2px rgb(13 27 56 / 0.04), 0 2px 8px -2px rgb(13 27 56 / 0.06), 0 0 0 1px rgb(13 27 56 / 0.05);
+  --shadow-card-hover: 0 2px 4px rgb(13 27 56 / 0.05), 0 12px 28px -8px rgb(13 27 56 / 0.16), 0 0 0 1px rgb(13 27 56 / 0.06);
+  --shadow-pop: 0 24px 60px -12px rgb(7 15 34 / 0.35), 0 0 0 1px rgb(13 27 56 / 0.06);
+
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --animate-shimmer: shimmer 1.6s linear infinite;
+  @keyframes shimmer {
+    from { background-position: -200% 0; }
+    to { background-position: 200% 0; }
+  }
 }
 
 @layer base {
   html {
     -webkit-font-smoothing: antialiased;
+    scroll-behavior: smooth;
   }
   body {
-    @apply bg-canvas text-slate-800;
+    @apply bg-canvas text-slate-700;
+    letter-spacing: 0.006em;
+    background-image:
+      radial-gradient(60rem 30rem at 110% -10%, rgb(219 176 74 / 0.07), transparent 60%),
+      radial-gradient(50rem 30rem at -10% 110%, rgb(44 80 150 / 0.06), transparent 60%);
+    background-attachment: fixed;
   }
   h1, h2, h3 {
     text-wrap: balance;
+    letter-spacing: -0.015em;
   }
   :focus-visible {
-    @apply outline-2 outline-offset-2 outline-navy-600;
+    @apply outline-2 outline-offset-2 outline-navy-500;
   }
+  ::selection {
+    @apply bg-gold-100 text-navy-900;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
 }
 
 .tabular {
   font-variant-numeric: tabular-nums;
 }
+
+.skeleton {
+  background: linear-gradient(90deg, rgb(226 232 240 / 0.7) 25%, rgb(241 245 249) 50%, rgb(226 232 240 / 0.7) 75%);
+  background-size: 200% 100%;
+  @apply animate-shimmer rounded-md;
+}
+
+/* Pentagrama decorativo usado nos banners. */
+.staff-lines {
+  background-image: repeating-linear-gradient(to bottom, transparent 0 13px, rgb(255 255 255 / 0.07) 13px 14px);
+  mask-image: linear-gradient(to bottom, transparent, black 30%, black 70%, transparent);
+}
+
+/* Entrada escalonada de listas: adicione a classe "stagger" ao contêiner. */
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+.stagger > * {
+  animation: fade-up 0.4s var(--ease-out-soft) both;
+}
+.stagger > *:nth-child(2) { animation-delay: 35ms; }
+.stagger > *:nth-child(3) { animation-delay: 70ms; }
+.stagger > *:nth-child(4) { animation-delay: 105ms; }
+.stagger > *:nth-child(5) { animation-delay: 140ms; }
+.stagger > *:nth-child(6) { animation-delay: 175ms; }
+.stagger > *:nth-child(7) { animation-delay: 210ms; }
+.stagger > *:nth-child(8) { animation-delay: 245ms; }
+.stagger > *:nth-child(9) { animation-delay: 280ms; }
+.stagger > *:nth-child(10) { animation-delay: 315ms; }
+.stagger > *:nth-child(11) { animation-delay: 350ms; }
+.stagger > *:nth-child(12) { animation-delay: 385ms; }
+.stagger > *:nth-child(13) { animation-delay: 420ms; }
+.stagger > *:nth-child(14) { animation-delay: 455ms; }
+.stagger > *:nth-child(15) { animation-delay: 490ms; }
+.stagger > *:nth-child(16) { animation-delay: 525ms; }
+.stagger > *:nth-child(17) { animation-delay: 560ms; }
+.stagger > *:nth-child(18) { animation-delay: 595ms; }
+.stagger > *:nth-child(19) { animation-delay: 630ms; }
+.stagger > *:nth-child(20) { animation-delay: 665ms; }
+.stagger > *:nth-child(n+21) { animation-delay: 700ms; }

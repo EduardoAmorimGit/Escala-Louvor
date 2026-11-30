@@ -1,4 +1,5 @@
 import { CalendarCheck2, Check, CheckCircle2, Lock } from 'lucide-react'
+import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -102,7 +103,7 @@ export default function MyAvailability() {
         <Card className="overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
             <div>
-              <h2 className="font-display text-xl font-semibold text-navy-900">Disponibilidade — {monthLabel(data.year, data.month)}</h2>
+              <h2 className="text-xl font-extrabold text-navy-900">Disponibilidade — {monthLabel(data.year, data.month)}</h2>
               <p className="mt-0.5 text-sm text-slate-500">
                 {selected.size} de {data.services.length} cultos selecionados
               </p>
@@ -128,15 +129,15 @@ export default function MyAvailability() {
           {data.services.length === 0 ? (
             <EmptyState title="Nenhum culto ativo neste mês" />
           ) : (
-            <ul className="divide-y divide-slate-100">
+            <ul className="stagger divide-y divide-slate-100">
               {data.services.map((s) => {
                 const checked = selected.has(s.serviceId)
                 return (
                   <li key={s.serviceId}>
                     <label className={cx('flex cursor-pointer items-center gap-4 px-5 py-3.5 transition-colors', open ? 'hover:bg-slate-50' : 'cursor-default', checked && 'bg-emerald-50/40')}>
                       <input type="checkbox" className="peer sr-only" checked={checked} disabled={!open} onChange={() => toggle(s.serviceId)} />
-                      <span className={cx('grid size-6 shrink-0 place-items-center rounded-md ring-1 ring-inset transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-navy-600', checked ? 'bg-emerald-600 text-white ring-emerald-600' : 'bg-white ring-slate-300')}>
-                        {checked && <Check className="size-4" strokeWidth={3} />}
+                      <span className={cx('grid size-6 shrink-0 place-items-center rounded-lg ring-1 ring-inset transition-colors duration-200 peer-focus-visible:outline-2 peer-focus-visible:outline-navy-600', checked ? 'bg-emerald-600 text-white ring-emerald-600' : 'bg-white ring-slate-300')}>
+                        <AnimatePresence initial={false}>{checked && <motion.span initial={{ scale: 0, rotate: -20 }} animate={{ scale: 1, rotate: 0 }} exit={{ scale: 0 }} transition={{ type: 'spring', stiffness: 600, damping: 28 }}><Check className="size-4" strokeWidth={3} /></motion.span>}</AnimatePresence>
                       </span>
                       <span className="tabular w-14 shrink-0 font-semibold text-navy-900">{shortDate(s.date)}</span>
                       <span className="tabular w-12 shrink-0 text-sm text-slate-600">{time(s.time)}</span>
@@ -156,13 +157,15 @@ export default function MyAvailability() {
 
           {open && data.services.length > 0 && (
             <div className="sticky bottom-0 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 bg-white/95 px-5 py-3 backdrop-blur">
-              {justSaved ? (
-                <p className="flex items-center gap-2 text-sm font-medium text-emerald-700"><CheckCircle2 className="size-4" /> Suas respostas foram registradas.</p>
-              ) : dirty ? (
-                <p className="text-sm text-amber-700">Você tem alterações não salvas.</p>
-              ) : (
-                <p className="text-sm text-slate-500">Você pode alterar enquanto o prazo estiver aberto.</p>
-              )}
+              <AnimatePresence mode="wait" initial={false}>
+                {justSaved ? (
+                  <motion.p key="saved" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="flex items-center gap-2 text-sm font-semibold text-emerald-700"><CheckCircle2 className="size-4" /> Suas respostas foram registradas.</motion.p>
+                ) : dirty ? (
+                  <motion.p key="dirty" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="text-sm font-medium text-amber-700">Você tem alterações não salvas.</motion.p>
+                ) : (
+                  <motion.p key="idle" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="text-sm text-slate-500">Você pode alterar enquanto o prazo estiver aberto.</motion.p>
+                )}
+              </AnimatePresence>
               <Button onClick={save} loading={saving} variant="primary">Salvar disponibilidade</Button>
             </div>
           )}

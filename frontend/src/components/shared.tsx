@@ -20,7 +20,7 @@ export function MonthPicker({ year, month, onChange }: { year: number; month: nu
 /** Bloco de data no estilo "calendário": dia grande + mês. */
 export function DateBlock({ date, muted }: { date: string; muted?: boolean }) {
   return (
-    <div className={cx('flex size-12 shrink-0 flex-col items-center justify-center rounded-lg', muted ? 'bg-slate-100 text-slate-400' : 'bg-navy-900 text-white')}>
+    <div className={cx('flex size-12 shrink-0 flex-col items-center justify-center rounded-xl', muted ? 'bg-slate-100 text-slate-400' : 'bg-gradient-to-br from-navy-700 to-navy-900 text-white shadow-md shadow-navy-900/20')}>
       <span className="tabular text-lg font-semibold leading-none">{dayNumber(date)}</span>
       <span className={cx('mt-0.5 text-[10px] font-medium uppercase tracking-wider', muted ? 'text-slate-400' : 'text-gold-400')}>{monthShort(date)}</span>
     </div>
@@ -32,7 +32,7 @@ export function ServiceLine({ service, children }: { service: Service; children?
     <div className="flex items-center gap-3">
       <DateBlock date={service.date} muted={!service.active} />
       <div className="min-w-0 flex-1">
-        <p className={cx('truncate font-medium', service.active ? 'text-navy-900' : 'text-slate-400 line-through')}>{service.dayLabel}</p>
+        <p className={cx('truncate font-bold', service.active ? 'text-navy-900' : 'text-slate-400 line-through')}>{service.dayLabel}</p>
         <p className="flex items-center gap-1 text-sm text-slate-500">
           <Clock className="size-3.5" aria-hidden /> {time(service.time)}
           <span className="text-slate-300">·</span>

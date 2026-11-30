@@ -40,7 +40,7 @@ export default function ServiceDetailPage({ admin }: { admin?: boolean }) {
               {data.team.length === 0 ? (
                 <EmptyState title="Nenhum integrante escalado" />
               ) : (
-                <ul className="divide-y divide-slate-100">
+                <ul className="stagger divide-y divide-slate-100">
                   {data.team.map((m) => (
                     <li key={m.userId} className="flex items-center gap-3 px-5 py-3">
                       <div className="grid size-9 shrink-0 place-items-center rounded-full bg-navy-50 text-sm font-semibold text-navy-700">{m.fullName.slice(0, 1)}</div>
@@ -61,10 +61,10 @@ export default function ServiceDetailPage({ admin }: { admin?: boolean }) {
               {data.repertoire.length === 0 ? (
                 <EmptyState title="Repertório ainda não definido" />
               ) : (
-                <ol className="divide-y divide-slate-100">
+                <ol className="stagger divide-y divide-slate-100">
                   {data.repertoire.map((r) => (
                     <li key={r.id} className="flex gap-4 px-5 py-4">
-                      <span className="font-display tabular mt-0.5 w-6 shrink-0 text-xl font-semibold text-gold-500">{r.position}</span>
+                      <span className="tabular mt-0.5 w-6 shrink-0 text-xl font-extrabold text-gold-500">{r.position}</span>
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-start justify-between gap-2">
                           <div className="min-w-0">

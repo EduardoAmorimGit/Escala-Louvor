@@ -5,7 +5,7 @@ import { toast } from 'sonner'
 import { api, errorMessage } from '../../api/client'
 import type { GenerateResult, MonthData, Service } from '../../api/types'
 import { ActiveBadge, MonthPicker, ScaleBadge, ServiceLine } from '../../components/shared'
-import { Badge, Button, Card, EmptyState, ErrorState, Field, Modal, PageHeader, Spinner, Textarea, Toggle, cx } from '../../components/ui'
+import { Badge, Button, Card, EmptyState, ErrorState, Field, Modal, PageHeader, Spinner, Tabs, Textarea, Toggle, cx } from '../../components/ui'
 import { monthLabel, serviceTitle } from '../../lib/format'
 import { useApi } from '../../lib/useApi'
 import { useMonthParam } from '../../lib/useMonthParam'
@@ -108,19 +108,19 @@ export default function Services() {
           </div>
 
           <Card className="overflow-hidden">
-            <div className="flex gap-1 border-b border-slate-100 px-3 py-2" role="tablist">
-              {([['all', `Todos (${data.services.length})`], ['active', `Ativos (${data.activeCount})`], ['inactive', `Desativados (${data.inactiveCount})`]] as const).map(([key, label]) => (
-                <button key={key} role="tab" aria-selected={filter === key} onClick={() => setFilter(key)} className={cx('rounded-md px-3 py-1.5 text-sm font-medium', filter === key ? 'bg-navy-50 text-navy-900' : 'text-slate-500 hover:text-navy-900')}>
-                  {label}
-                </button>
-              ))}
+            <div className="border-b border-slate-100 px-3 py-2">
+              <Tabs value={filter} onChange={setFilter} items={[
+                { value: 'all', label: `Todos (${data.services.length})` },
+                { value: 'active', label: `Ativos (${data.activeCount})` },
+                { value: 'inactive', label: `Desativados (${data.inactiveCount})` },
+              ]} />
             </div>
             {!data.generated ? (
               <EmptyState icon={<CalendarPlus className="size-5" />} title={`A programação de ${monthLabel(year, month)} ainda não foi gerada`} description="Clique em gerar para criar automaticamente todos os cultos do mês." />
             ) : services.length === 0 ? (
               <EmptyState title="Nenhum culto neste filtro" />
             ) : (
-              <ul className="divide-y divide-slate-100">
+              <ul className="stagger divide-y divide-slate-100">
                 {services.map((s) => (
                   <li key={s.id} className={cx('flex flex-wrap items-center gap-x-4 gap-y-3 px-5 py-3.5', !s.active && 'bg-red-50/30')}>
                     <div className="min-w-56 flex-1">

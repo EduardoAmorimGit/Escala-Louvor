@@ -19,10 +19,10 @@ export default function MyScale() {
           <EmptyState icon={<ClipboardList className="size-5" />} title="Você ainda não foi escalado" description="As escalas aparecem aqui assim que o administrador as publica." />
         </Card>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="stagger grid gap-4 sm:grid-cols-2">
           {data.map((e) => (
             <Link key={e.service.id} to={`/app/cultos/${e.service.id}`} className="group">
-              <Card className="h-full p-5 transition-shadow group-hover:shadow-md">
+              <Card interactive className="h-full p-5">
                 <ServiceLine service={e.service} />
                 <div className="mt-4 flex flex-wrap gap-1">
                   {e.myFunctions.map((f) => <Badge key={f} tone="gold">{f}</Badge>)}

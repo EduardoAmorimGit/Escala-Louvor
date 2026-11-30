@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom'
 import type { AvailabilityStatus, MonthAvailabilityOverview, ServiceAvailability } from '../../api/types'
 import { ServiceList } from '../../components/ServiceList'
 import { AvailabilityBadge, MonthEmpty, MonthPicker, SkillTags } from '../../components/shared'
-import { Badge, Button, Card, CardHeader, EmptyState, ErrorState, Input, PageHeader, Select, Spinner, cx } from '../../components/ui'
+import { Badge, Button, Card, CardHeader, EmptyState, ErrorState, Input, PageHeader, Select, Spinner, Tabs, cx } from '../../components/ui'
 import { serviceTitle } from '../../lib/format'
 import { useApi } from '../../lib/useApi'
 import { useMonthParam } from '../../lib/useMonthParam'
@@ -91,7 +91,7 @@ function ServicePanel({ data, tab, setTab, overview, year, month }: { data: Serv
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
         <div>
           <p className="text-xs font-semibold tracking-wider text-gold-600 uppercase">Culto</p>
-          <h2 className="font-display text-xl font-semibold text-navy-900">{serviceTitle(data.service)}</h2>
+          <h2 className="text-xl font-extrabold text-navy-900">{serviceTitle(data.service)}</h2>
         </div>
         <Link to={`/admin/escalas?ano=${year}&mes=${month}&culto=${data.service.id}`}><Button size="sm">Montar escala</Button></Link>
       </div>
@@ -100,12 +100,12 @@ function ServicePanel({ data, tab, setTab, overview, year, month }: { data: Serv
         <div className="py-3"><p className="tabular text-2xl font-semibold text-red-700">{data.unavailableCount}</p><p className="text-xs text-slate-500">Indisponíveis</p></div>
         <div className="py-3"><p className="tabular text-2xl font-semibold text-slate-600">{data.pendingCount}</p><p className="text-xs text-slate-500">Não responderam</p></div>
       </div>
-      <div className="flex gap-1 border-b border-slate-100 px-3 py-2" role="tablist">
-        {([['skills', 'Por instrumento'], ['people', 'Todos os músicos'], ['month', 'Respostas do mês']] as const).map(([key, label]) => (
-          <button key={key} role="tab" aria-selected={tab === key} onClick={() => setTab(key)} className={cx('rounded-md px-3 py-1.5 text-sm font-medium', tab === key ? 'bg-navy-50 text-navy-900' : 'text-slate-500 hover:text-navy-900')}>
-            {label}
-          </button>
-        ))}
+      <div className="border-b border-slate-100 px-3 py-2">
+        <Tabs value={tab} onChange={setTab} items={[
+          { value: 'skills', label: 'Por instrumento' },
+          { value: 'people', label: 'Todos os músicos' },
+          { value: 'month', label: 'Respostas do mês' },
+        ]} />
       </div>
 
       {tab === 'skills' && (
@@ -113,7 +113,7 @@ function ServicePanel({ data, tab, setTab, overview, year, month }: { data: Serv
           <thead className="bg-slate-50/70 text-left text-xs font-semibold tracking-wide text-slate-500 uppercase">
             <tr><th className="w-40 px-5 py-2.5">Instrumento</th><th className="px-5 py-2.5">Músicos disponíveis</th></tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="stagger divide-y divide-slate-100">
             {data.availableBySkill.map((g) => (
               <tr key={g.instrumentId}>
                 <td className="px-5 py-3 align-top">
@@ -165,7 +165,7 @@ function ServicePanel({ data, tab, setTab, overview, year, month }: { data: Serv
           {people.length === 0 ? (
             <EmptyState title="Nenhum músico com esses filtros" />
           ) : (
-            <ul className="divide-y divide-slate-100">
+            <ul className="stagger divide-y divide-slate-100">
               {people.map((m) => (
                 <li key={m.id} className="flex flex-wrap items-center gap-3 px-5 py-3">
                   <div className="min-w-40 flex-1">
@@ -181,7 +181,7 @@ function ServicePanel({ data, tab, setTab, overview, year, month }: { data: Serv
       )}
 
       {tab === 'month' && (
-        <ul className="divide-y divide-slate-100">
+        <ul className="stagger divide-y divide-slate-100">
           {overview.musicians.map((m) => {
             const none = m.availableCount + m.unavailableCount === 0
             return (

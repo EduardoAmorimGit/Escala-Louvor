@@ -80,7 +80,7 @@ export default function Musicians() {
                   <th className="px-5 py-3 text-right">Ações</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="stagger divide-y divide-slate-100">
                 {filtered.map((m) => (
                   <tr key={m.id} className={m.active ? '' : 'bg-slate-50/50'}>
                     <td className="px-5 py-3">
@@ -177,7 +177,7 @@ function MusicianForm({ musician, instruments, onClose, onSaved }: { musician: M
         <Field label="Nome completo" htmlFor="m-name" error={errors.fullName}>
           <Input id="m-name" value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} invalid={!!errors.fullName} />
         </Field>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="stagger grid gap-4 sm:grid-cols-2">
           <Field label="E-mail" htmlFor="m-email" error={errors.email}>
             <Input id="m-email" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} invalid={!!errors.email} />
           </Field>

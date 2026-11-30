@@ -1,4 +1,5 @@
 import { AlertTriangle, ClipboardList, Mic, Plus, Send, Undo2, X } from 'lucide-react'
+import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { api, errorMessage } from '../../api/client'
@@ -118,8 +119,8 @@ function Builder({ serviceId, onSaved }: { serviceId: number; onSaved: () => voi
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
         <div>
           <p className="text-xs font-semibold tracking-wider text-gold-600 uppercase">Escala</p>
-          <h2 className="font-display text-xl font-semibold text-navy-900">{serviceTitle(data.service)}</h2>
-          <div className="mt-1 flex items-center gap-2"><ScaleBadge status={data.service.scaleStatus} />{dirty && <span className="text-xs font-medium text-amber-700">Alterações não salvas</span>}</div>
+          <h2 className="text-xl font-extrabold text-navy-900">{serviceTitle(data.service)}</h2>
+          <div className="mt-1 flex items-center gap-2"><ScaleBadge status={data.service.scaleStatus} /><AnimatePresence>{dirty && <motion.span initial={{ opacity: 0, x: -4 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }} className="text-xs font-semibold text-amber-700">Alterações não salvas</motion.span>}</AnimatePresence></div>
         </div>
         <label className="flex items-center gap-2 text-sm text-slate-600">
           <input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} className="size-4 rounded border-slate-300 text-navy-900" />
@@ -133,7 +134,7 @@ function Builder({ serviceId, onSaved }: { serviceId: number; onSaved: () => voi
         <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-full bg-red-500" /> Indisponível</span>
       </div>
 
-      <ul className="divide-y divide-slate-100">
+      <ul className="stagger divide-y divide-slate-100">
         {functions.map((f) => {
           const assigned = slots.filter((s) => s.instrumentId === f.id)
           const options = candidatesFor(f.id)
@@ -144,17 +145,26 @@ function Builder({ serviceId, onSaved }: { serviceId: number; onSaved: () => voi
                 {f.name}
               </div>
               <div className="flex flex-wrap items-center gap-2">
+                <AnimatePresence initial={false} mode="popLayout">
                 {assigned.map((s) => {
                   const m = byId.get(s.userId)
                   const st = m?.status ?? 'PENDING'
                   return (
-                    <span key={s.userId} className={cx('inline-flex h-9 items-center gap-2 rounded-lg pr-1 pl-3 text-sm font-medium ring-1 ring-inset', st === 'AVAILABLE' ? 'bg-emerald-50 text-emerald-800 ring-emerald-200' : st === 'UNAVAILABLE' ? 'bg-red-50 text-red-800 ring-red-200' : 'bg-slate-50 text-slate-700 ring-slate-200')}>
+                    <motion.span
+                      layout
+                      key={s.userId}
+                      initial={{ opacity: 0, scale: 0.85 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      exit={{ opacity: 0, scale: 0.85 }}
+                      transition={{ type: 'spring', stiffness: 520, damping: 32 }}
+                      className={cx('inline-flex h-9 items-center gap-2 rounded-lg pr-1 pl-3 text-sm font-medium ring-1 ring-inset', st === 'AVAILABLE' ? 'bg-emerald-50 text-emerald-800 ring-emerald-200' : st === 'UNAVAILABLE' ? 'bg-red-50 text-red-800 ring-red-200' : 'bg-slate-50 text-slate-700 ring-slate-200')}>
                       {st !== 'AVAILABLE' && <AlertTriangle className="size-3.5" aria-label={STATUS_LABEL[st]} />}
                       {m?.fullName ?? 'Músico'}
                       <button onClick={() => remove(s)} className="rounded p-1 hover:bg-black/5" aria-label={`Remover ${m?.fullName} de ${f.name}`}><X className="size-3.5" /></button>
-                    </span>
+                    </motion.span>
                   )
                 })}
+                </AnimatePresence>
                 <AddSelect options={options} onPick={(id) => add(id, f.id)} label={`Adicionar em ${f.name}`} busyWith={f.id === null ? () => null : instrumentOf} />
               </div>
             </li>

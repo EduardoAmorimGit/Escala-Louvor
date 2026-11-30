@@ -77,7 +77,7 @@ export default function MyProfile() {
             <Field label="Nome completo" htmlFor="fullName" error={errors.fullName}>
               <Input id="fullName" value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} invalid={!!errors.fullName} />
             </Field>
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="stagger grid gap-4 sm:grid-cols-2">
               <Field label="E-mail" htmlFor="email" error={errors.email}>
                 <Input id="email" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} invalid={!!errors.email} />
               </Field>

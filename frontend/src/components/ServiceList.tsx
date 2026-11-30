@@ -6,7 +6,7 @@ import { cx } from './ui'
 /** Lista compacta de cultos para escolher um (coluna lateral). */
 export function ServiceList({ services, selectedId, onSelect, extra }: { services: Service[]; selectedId: number | null; onSelect: (id: number) => void; extra?: (s: Service) => ReactNode }) {
   return (
-    <ul className="max-h-[70vh] divide-y divide-slate-100 overflow-y-auto">
+    <ul className="stagger max-h-[70vh] divide-y divide-slate-100 overflow-y-auto">
       {services.map((s) => {
         const selected = s.id === selectedId
         return (

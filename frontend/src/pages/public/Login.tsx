@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { errorMessage } from '../../api/client'
 import { useAuth } from '../../auth/AuthContext'
 import { Button, Field, Input } from '../../components/ui'
@@ -41,15 +41,12 @@ export default function Login() {
           <Input id="password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
         </Field>
         {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{error}</p>}
-        <Button type="submit" loading={loading} className="w-full">
+        <Button type="submit" size="lg" loading={loading} className="w-full">
           Entrar
         </Button>
       </form>
       <p className="mt-6 text-center text-sm text-slate-500">
-        Ainda não tem conta?{' '}
-        <Link to="/cadastro" className="font-medium text-navy-700 underline-offset-2 hover:underline">
-          Cadastre-se
-        </Link>
+        Ainda não tem acesso? Peça ao administrador o link de convite da banda.
       </p>
     </AuthShell>
   )

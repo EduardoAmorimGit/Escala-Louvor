@@ -1,12 +1,15 @@
+import { MotionConfig } from 'motion/react'
 import type { ReactNode } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { Toaster } from 'sonner'
 import type { Role } from './api/types'
 import { AuthProvider, useAuth } from './auth/AuthContext'
+import { BandProvider } from './auth/BandContext'
 import { Spinner } from './components/ui'
 import { AppLayout } from './layout/AppLayout'
 import AdminDashboard from './pages/admin/AdminDashboard'
 import AvailabilityPage from './pages/admin/AvailabilityPage'
+import BandPage from './pages/admin/BandPage'
 import Instruments from './pages/admin/Instruments'
 import Musicians from './pages/admin/Musicians'
 import Repertoire from './pages/admin/Repertoire'
@@ -48,12 +51,15 @@ function RootRedirect() {
 
 export default function App() {
   return (
+    <MotionConfig reducedMotion="user">
+    <BandProvider>
     <AuthProvider>
       <BrowserRouter>
         <Routes>
           <Route path="/" element={<RootRedirect />} />
           <Route path="/login" element={<PublicOnly><Login /></PublicOnly>} />
           <Route path="/cadastro" element={<PublicOnly><Register /></PublicOnly>} />
+          <Route path="/convite/:code" element={<PublicOnly><Register /></PublicOnly>} />
 
           <Route path="/app" element={<RequireRole role="MUSICIAN"><AppLayout /></RequireRole>}>
             <Route index element={<MusicianDashboard />} />
@@ -65,6 +71,7 @@ export default function App() {
 
           <Route path="/admin" element={<RequireRole role="ADMIN"><AppLayout /></RequireRole>}>
             <Route index element={<AdminDashboard />} />
+            <Route path="banda" element={<BandPage />} />
             <Route path="musicos" element={<Musicians />} />
             <Route path="instrumentos" element={<Instruments />} />
             <Route path="cultos" element={<Services />} />
@@ -78,7 +85,9 @@ export default function App() {
           <Route path="*" element={<RootRedirect />} />
         </Routes>
       </BrowserRouter>
-      <Toaster richColors position="top-right" closeButton />
+      <Toaster richColors position="top-right" closeButton toastOptions={{ style: { fontFamily: 'var(--font-sans)', borderRadius: '14px' } }} />
     </AuthProvider>
+    </BandProvider>
+    </MotionConfig>
   )
 }

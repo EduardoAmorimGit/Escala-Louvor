@@ -1,4 +1,5 @@
 import { ArrowDown, ArrowUp, ExternalLink, ListMusic, Mic, Plus, Save, Trash2 } from 'lucide-react'
+import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { api, errorMessage } from '../../api/client'
@@ -115,7 +116,7 @@ function Editor({ serviceId, onSaved }: { serviceId: number; onSaved: () => void
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
         <div>
           <p className="text-xs font-semibold tracking-wider text-gold-600 uppercase">Repertório</p>
-          <h2 className="font-display text-xl font-semibold text-navy-900">{service ? serviceTitle(service) : 'Culto'}</h2>
+          <h2 className="text-xl font-extrabold text-navy-900">{service ? serviceTitle(service) : 'Culto'}</h2>
           {service && !service.active && <Badge tone="red">Culto desativado</Badge>}
           {dirty && <p className="mt-1 text-xs font-medium text-amber-700">Alterações não salvas</p>}
         </div>
@@ -125,12 +126,21 @@ function Editor({ serviceId, onSaved }: { serviceId: number; onSaved: () => void
         <EmptyState icon={<ListMusic className="size-5" />} title="Nenhuma música no repertório" description="Adicione músicas do banco abaixo." />
       ) : (
         <ol className="divide-y divide-slate-100">
+          <AnimatePresence initial={false}>
           {rows.map((r, index) => {
             const song = songMap.get(r.songId)
             return (
-              <li key={r.key} className="px-5 py-4">
+              <motion.li
+                key={r.key}
+                layout
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, x: -16, transition: { duration: 0.18 } }}
+                transition={{ type: 'spring', stiffness: 420, damping: 38 }}
+                className="bg-white px-5 py-4"
+              >
                 <div className="flex items-start gap-3">
-                  <span className="font-display tabular w-6 pt-1 text-xl font-semibold text-gold-500">{index + 1}</span>
+                  <span className="tabular w-6 pt-1 text-xl font-extrabold text-gold-500">{index + 1}</span>
                   <div className="min-w-0 flex-1 space-y-3">
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div>
@@ -170,9 +180,10 @@ function Editor({ serviceId, onSaved }: { serviceId: number; onSaved: () => void
                     </div>
                   </div>
                 </div>
-              </li>
+              </motion.li>
             )
           })}
+          </AnimatePresence>
         </ol>
       )}
 

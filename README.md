@@ -3,7 +3,7 @@
 Sistema web para gerenciar a escala do ministério de louvor: cadastro de músicos, disponibilidade mensal, montagem e publicação de escalas, banco de músicas e repertórios de cada culto.
 
 - **Back-end:** Java 17, Spring Boot 4, Spring Security (JWT), Spring Data JPA, Flyway, PostgreSQL — `backend/`
-- **Front-end:** React 19, TypeScript, Vite, Tailwind CSS — `frontend/`
+- **Front-end:** React 19, TypeScript, Vite, Tailwind CSS, Motion (animações) — `frontend/`
 - **Banco:** PostgreSQL 17 via Docker Compose
 
 A API REST é independente da interface e pode ser usada futuramente por um app mobile.
@@ -53,6 +53,14 @@ Execute os passos nesta ordem.
 
 O Vite encaminha as chamadas `/api` para `http://localhost:8080`, então não é preciso configurar a URL da API em desenvolvimento.
 
+## Banda e convites
+
+1. No primeiro acesso, o administrador abre **Minha banda** e cria a banda da igreja (ex.: *Sara Nossa Terra Taquara*). O nome passa a aparecer no login, no painel e no convite.
+2. Na mesma tela ele copia o **link de convite** ou envia pelo WhatsApp.
+3. O músico abre o link, cria a própria senha, informa os instrumentos e já entra na banda.
+
+O cadastro de músicos só funciona por um convite ativo. O administrador pode desativar o link ou gerar um novo; o link anterior deixa de funcionar. Nesta versão existe uma banda por instalação. A coluna `users.band_id` já prepara o sistema para atender várias igrejas no futuro.
+
 ## Credenciais de demonstração
 
 Válidas **somente em desenvolvimento**. Com `DEMO_DATA_ENABLED=true` e o banco sem músicos, o sistema cria dados fictícios na primeira inicialização.
@@ -68,7 +76,7 @@ Outros músicos de teste: `pedro`, `lucas`, `marcos`, `andre`, `felipe`, `carlos
 
 Os dados de demonstração incluem:
 
-- 14 músicos com uma ou várias habilidades, alguns no vocal e um inativo.
+- 14 músicos com uma ou várias habilidades, alguns no vocal e um inativo. Eles entram na banda quando o administrador a cria.
 - A programação do próximo mês e do seguinte, com o período de disponibilidade aberto.
 - Um culto desativado.
 - Disponibilidades variadas: Carlos e Beatriz ainda não responderam.
@@ -83,7 +91,7 @@ docker compose down -v && docker compose up -d
 
 ## Primeira conta administrativa
 
-Em produção, defina `ADMIN_NAME`, `ADMIN_EMAIL` e `ADMIN_PASSWORD` (mínimo de 8 caracteres). Na inicialização, a conta é criada somente se o e-mail ainda não existir; uma conta existente nunca é alterada. O cadastro público (`/cadastro`) sempre cria usuários com perfil **MUSICIAN**.
+Em produção, defina `ADMIN_NAME`, `ADMIN_EMAIL` e `ADMIN_PASSWORD` (mínimo de 8 caracteres). Na inicialização, a conta é criada somente se o e-mail ainda não existir; uma conta existente nunca é alterada. O cadastro por convite (`/convite/{código}`) sempre cria usuários com perfil **MUSICIAN**.
 
 ## Variáveis de ambiente
 
@@ -107,7 +115,8 @@ cd backend
 
 - `WeeklyProgramTest` (unitário): os dias e horários gerados respeitam a programação oficial.
 - `ScheduleServiceIT`: a geração não duplica cultos, e desativar um culto não afeta o outro do mesmo dia. Cultos desativados não aparecem nem aceitam disponibilidade. O sistema diferencia "não respondeu" de "indisponível", e o período fechado bloqueia alterações.
-- `ScaleServiceIT`: o mesmo músico não repete a mesma função, mas pode ter funções diferentes; uma escala vazia não é publicada.
+- `ScaleServiceIT`: o músico não repete a mesma função e toca no máximo um instrumento por culto, podendo acumular o vocal; uma escala vazia não é publicada.
+- `BandIT`: só existe uma banda; o cadastro exige um convite válido e ativo; gerar um novo link invalida o anterior.
 - `SecurityIT`: o cadastro público nunca cria ADMIN, e o músico não acessa as rotas administrativas. O repertório só fica visível para quem está escalado numa escala publicada. O login recusa senha errada e conta desativada.
 
 Os testes de integração sobem um PostgreSQL descartável com Testcontainers, por isso o Docker precisa estar em execução.
@@ -117,7 +126,7 @@ Os testes de integração sobem um PostgreSQL descartável com Testcontainers, p
 - **Programação semanal:** sábado 18:00, domingo 10:00 e 18:00, terça-feira 20:00, no fuso `America/Sao_Paulo`. Gerar o mesmo mês de novo cria apenas o que falta e nunca duplica cultos.
 - **Ativar e desativar** é feito por culto. Nada é excluído: escala e repertório são preservados.
 - **Disponibilidade:** o músico vê somente os cultos ativos dos meses com período aberto. Ao salvar, os cultos marcados ficam como "disponível" e os demais como "indisponível". Quem nunca salvou aparece como "não respondeu".
-- **Escala:** é salva como rascunho ou publicada. Só os músicos escalados numa escala publicada veem a equipe e o repertório daquele culto.
+- **Escala:** cada músico toca no máximo um instrumento por culto; o vocal pode ser acumulado. A escala é salva como rascunho ou publicada. Só os músicos escalados numa escala publicada veem a equipe e o repertório daquele culto.
 
 ## Estrutura
 
@@ -128,6 +137,7 @@ backend/src/main/java/br/com/escalalouvor/
   instrument/    instrumentos
   schedule/      programação mensal e cultos
   availability/  disponibilidade
+  band/          banda da igreja e convites
   scale/         escalas e detalhes do culto
   song/          banco de músicas
   repertoire/    repertório por culto
@@ -143,7 +153,9 @@ frontend/src/
 
 | Método | Caminho | Perfil |
 | ------ | ------- | ------ |
-| POST | `/api/auth/login`, `/api/auth/register` | público |
+| POST | `/api/auth/login`, `/api/auth/register` (com `inviteCode`) | público |
+| GET | `/api/public/band`, `/api/public/invites/{código}` | público |
+| GET/POST/PUT | `/api/admin/band`, POST `.../invite/regenerate`, PUT `.../invite` | admin |
 | GET | `/api/public/instruments` | público |
 | GET/PUT | `/api/me/profile`, PUT `/api/me/password` | músico |
 | GET/PUT | `/api/me/availability/{ano}/{mes}` | músico |

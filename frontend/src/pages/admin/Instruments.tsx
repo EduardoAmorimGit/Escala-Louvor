@@ -62,7 +62,7 @@ export default function Instruments() {
         ) : !data?.length ? (
           <EmptyState icon={<Guitar className="size-5" />} title="Nenhum instrumento" />
         ) : (
-          <ul className="divide-y divide-slate-100">
+          <ul className="stagger divide-y divide-slate-100">
             {data.map((i) => (
               <li key={i.id} className="flex items-center gap-4 px-5 py-3">
                 <span className="tabular grid size-8 place-items-center rounded-md bg-slate-100 text-xs font-semibold text-slate-500">{i.displayOrder}</span>

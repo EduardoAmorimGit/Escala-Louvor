@@ -49,7 +49,7 @@ export default function Songs() {
         ) : !data?.length ? (
           <EmptyState icon={<Music4 className="size-5" />} title={debounced ? 'Nenhuma música encontrada' : 'Nenhuma música cadastrada'} />
         ) : (
-          <ul className="divide-y divide-slate-100">
+          <ul className="stagger divide-y divide-slate-100">
             {data.map((s) => (
               <li key={s.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3">
                 <div className="min-w-48 flex-1">
