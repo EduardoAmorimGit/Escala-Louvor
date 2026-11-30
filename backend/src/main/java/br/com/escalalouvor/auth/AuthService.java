@@ -4,6 +4,7 @@ import br.com.escalalouvor.auth.AuthDtos.AuthResponse;
 import br.com.escalalouvor.auth.AuthDtos.AuthUser;
 import br.com.escalalouvor.auth.AuthDtos.LoginRequest;
 import br.com.escalalouvor.auth.AuthDtos.RegisterRequest;
+import br.com.escalalouvor.band.BandService;
 import br.com.escalalouvor.common.ApiException;
 import br.com.escalalouvor.user.MusicianService;
 import br.com.escalalouvor.user.MusicianService.MusicianData;
@@ -22,15 +23,17 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final TokenService tokenService;
     private final MusicianService musicianService;
+    private final BandService bandService;
     // Hash comparado quando o e-mail não existe: o tempo de resposta não revela contas.
     private final String dummyHash;
 
     public AuthService(UserRepository users, PasswordEncoder passwordEncoder, TokenService tokenService,
-            MusicianService musicianService) {
+            MusicianService musicianService, BandService bandService) {
         this.users = users;
         this.passwordEncoder = passwordEncoder;
         this.tokenService = tokenService;
         this.musicianService = musicianService;
+        this.bandService = bandService;
         this.dummyHash = passwordEncoder.encode("conta-inexistente");
     }
 
@@ -48,9 +51,13 @@ public class AuthService {
         return toResponse(user);
     }
 
-    /** Cadastro público: sempre cria um MÚSICO, nunca um administrador. */
+    /**
+     * Cadastro pelo link de convite da banda: sempre cria um MÚSICO, nunca um administrador,
+     * e só é aceito com um convite ativo.
+     */
     @Transactional
     public AuthResponse register(RegisterRequest request) {
+        bandService.resolveInvite(request.inviteCode());
         User user = musicianService.createMusician(new MusicianData(request.fullName(), request.email(),
                 request.password(), request.instrumentIds(), request.singsVocal(), null, true));
         return toResponse(user);

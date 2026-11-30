@@ -35,10 +35,12 @@ class SecurityIT extends IntegrationTest {
     ScaleService scaleService;
 
     @Test
-    void cadastroPublicoSempreCriaMusicoMesmoPedindoAdmin() throws Exception {
+    void cadastroPorConviteSempreCriaMusicoMesmoPedindoAdmin() throws Exception {
+        String code = band().getInviteCode();
+        bandService.setInviteActive(true);
         String body = """
-                {"fullName":"Novo","email":"%s","password":"senha123","role":"ADMIN"}
-                """.formatted(unique("novo"));
+                {"fullName":"Novo","email":"%s","password":"senha123","role":"ADMIN","inviteCode":"%s"}
+                """.formatted(unique("novo"), code);
         mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.user.role").value("MUSICIAN"));

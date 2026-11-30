@@ -1,5 +1,7 @@
 package br.com.escalalouvor;
 
+import br.com.escalalouvor.band.Band;
+import br.com.escalalouvor.band.BandService;
 import br.com.escalalouvor.user.MusicianService;
 import br.com.escalalouvor.user.MusicianService.MusicianData;
 import br.com.escalalouvor.user.Role;
@@ -25,6 +27,17 @@ public abstract class IntegrationTest {
 
     @Autowired
     protected PasswordEncoder passwordEncoder;
+
+    @Autowired
+    protected BandService bandService;
+
+    /** A banda única da igreja, criada no primeiro uso pelos testes. */
+    protected synchronized Band band() {
+        return bandService.current().orElseGet(() -> {
+            bandService.create("Banda de Teste", admin().getId());
+            return bandService.current().orElseThrow();
+        });
+    }
 
     protected User musician(String name, boolean vocal, List<Long> instrumentIds) {
         return musicianService.createMusician(new MusicianData(name, unique(name), "senha123", instrumentIds,

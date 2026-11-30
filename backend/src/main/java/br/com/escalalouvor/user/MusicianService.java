@@ -1,5 +1,6 @@
 package br.com.escalalouvor.user;
 
+import br.com.escalalouvor.band.BandRepository;
 import br.com.escalalouvor.common.ApiException;
 import br.com.escalalouvor.instrument.InstrumentService;
 import br.com.escalalouvor.user.MusicianDtos.AdminMusicianRequest;
@@ -19,13 +20,15 @@ public class MusicianService {
     private final MusicianProfileRepository profiles;
     private final InstrumentService instrumentService;
     private final PasswordEncoder passwordEncoder;
+    private final BandRepository bands;
 
     public MusicianService(UserRepository users, MusicianProfileRepository profiles,
-            InstrumentService instrumentService, PasswordEncoder passwordEncoder) {
+            InstrumentService instrumentService, PasswordEncoder passwordEncoder, BandRepository bands) {
         this.users = users;
         this.profiles = profiles;
         this.instrumentService = instrumentService;
         this.passwordEncoder = passwordEncoder;
+        this.bands = bands;
     }
 
     public record MusicianData(String fullName, String email, String password, List<Long> instrumentIds,
@@ -44,6 +47,8 @@ public class MusicianService {
         }
         User user = new User(data.fullName().trim(), email, passwordEncoder.encode(data.password()), Role.MUSICIAN);
         user.setActive(data.active());
+        // Nesta versão há uma única banda: todo músico novo entra nela.
+        bands.findFirstByOrderByIdAsc().ifPresent(user::setBand);
         users.save(user);
         MusicianProfile profile = new MusicianProfile(user);
         profile.setSingsVocal(data.singsVocal());
