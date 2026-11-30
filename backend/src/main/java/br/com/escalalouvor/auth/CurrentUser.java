@@ -31,7 +31,7 @@ public class CurrentUser {
         User user = users.findById(id())
                 .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "Usuário não encontrado."));
         if (!user.isActive()) {
-            throw new ApiException(HttpStatus.FORBIDDEN, "Sua conta está desativada. Procure o administrador.");
+            throw new ApiException(HttpStatus.FORBIDDEN, "Sua conta está desativada. Procure o líder de louvor.");
         }
         return user;
     }

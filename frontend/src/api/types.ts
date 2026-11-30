@@ -73,6 +73,8 @@ export interface GenerateResult {
 export interface OpenMonth {
   year: number
   month: number
+  /** Período de disponibilidade aberto; fechado = mostra só os cultos escalados. */
+  open: boolean
 }
 
 export interface MyServiceAvailability {
@@ -82,6 +84,7 @@ export interface MyServiceAvailability {
   dayLabel: string
   description: string
   available: boolean | null
+  myFunctions: string[]
 }
 
 export interface MyMonthAvailability {
@@ -90,6 +93,7 @@ export interface MyMonthAvailability {
   open: boolean
   responded: boolean
   lastUpdate: string | null
+  publishedScales: number
   services: MyServiceAvailability[]
 }
 
@@ -150,6 +154,7 @@ export interface Song {
   originalKey: string | null
   link: string | null
   notes: string | null
+  singerKeys: { userId: number; fullName: string; key: string }[]
 }
 
 export interface PersonRef {
@@ -167,7 +172,19 @@ export interface RepertoireItem {
   key: string | null
   link: string | null
   notes: string | null
-  vocalists: PersonRef[]
+  vocalists: VocalistRef[]
+}
+
+export interface VocalistRef {
+  id: number
+  fullName: string
+  key: string | null
+}
+
+export interface SingerKey {
+  songId: number
+  userId: number
+  key: string
 }
 
 export interface TeamMember {

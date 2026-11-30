@@ -1,7 +1,11 @@
 import { ArrowLeft, ExternalLink, Mic, Music4, Users } from 'lucide-react'
+import { toast } from 'sonner'
+import { api, errorMessage } from '../api/client'
 import { Link, useParams } from 'react-router-dom'
-import type { ServiceDetail } from '../api/types'
+import type { RepertoireItem, ServiceDetail, VocalistRef } from '../api/types'
+import { useAuth } from '../auth/AuthContext'
 import { ActiveBadge, ScaleBadge } from '../components/shared'
+import { SingerKeyChip } from '../components/KeyPicker'
 import { Badge, Card, CardHeader, EmptyState, ErrorState, PageHeader, Spinner } from '../components/ui'
 import { linkLabel, serviceTitle, plural } from '../lib/format'
 import { useApi } from '../lib/useApi'
@@ -9,7 +13,8 @@ import { useApi } from '../lib/useApi'
 /** Detalhes do culto e repertório. Admin vê qualquer culto; músico só os da sua escala publicada. */
 export default function ServiceDetailPage({ admin }: { admin?: boolean }) {
   const { id } = useParams()
-  const { data, error, loading, reload } = useApi<ServiceDetail>(admin ? `/api/admin/services/${id}/detail` : `/api/me/services/${id}`)
+  const { user } = useAuth()
+  const { data, setData, error, loading, reload } = useApi<ServiceDetail>(admin ? `/api/admin/services/${id}/detail` : `/api/me/services/${id}`)
   const back = admin ? '/admin/cultos' : '/app/escala'
 
   return (
@@ -71,17 +76,19 @@ export default function ServiceDetailPage({ admin }: { admin?: boolean }) {
                             <p className="font-semibold text-navy-900">{r.title}</p>
                             {r.artist && <p className="text-sm text-slate-500">{r.artist}</p>}
                           </div>
-                          <div className="flex items-center gap-2">
-                            <span className="rounded-md bg-navy-900 px-2.5 py-1 text-sm font-semibold text-white" title="Tom">
-                              Tom {r.key ?? '—'}
-                            </span>
-                          </div>
+
                         </div>
                         <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
-                          <span className="flex items-center gap-1.5 text-slate-600">
-                            <Mic className="size-4 text-gold-500" />
-                            {r.vocalists.length ? r.vocalists.map((v) => v.fullName.split(' ')[0]).join(' e ') : 'Vocal não definido'}
-                          </span>
+                          {r.vocalists.length === 0 && (
+                            <span className="flex items-center gap-1.5 text-slate-500"><Mic className="size-4 text-gold-500" /> Vocal não definido</span>
+                          )}
+                          {r.vocalists.map((v) =>
+                            !admin && v.id === user?.id ? (
+                              <MyKey key={v.id} serviceId={data.service.id} item={r} me={v} onSaved={setData} />
+                            ) : (
+                              <SingerKeyChip key={v.id} name={v.fullName.split(' ')[0]} value={v.key} />
+                            ),
+                          )}
                           {r.link && (
                             <a href={r.link} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-medium text-navy-700 hover:underline">
                               <ExternalLink className="size-3.5" /> {linkLabel(r.link)}
@@ -100,4 +107,18 @@ export default function ServiceDetailPage({ admin }: { admin?: boolean }) {
       ) : null}
     </>
   )
+}
+
+/** O cantor altera o próprio tom; vale para esta música em qualquer culto. */
+function MyKey({ serviceId, item, me, onSaved }: { serviceId: number; item: RepertoireItem; me: VocalistRef; onSaved: (d: ServiceDetail) => void }) {
+  const save = async (key: string | null) => {
+    if (!key) return toast.error('Escolha um tom.')
+    try {
+      onSaved(await api.put<ServiceDetail>(`/api/me/services/${serviceId}/repertoire/${item.id}/key`, { key }))
+      toast.success(`Seu tom em “${item.title}” agora é ${key}.`)
+    } catch (err) {
+      toast.error(errorMessage(err))
+    }
+  }
+  return <SingerKeyChip name="Você" value={me.key} highlight onKeyChange={save} />
 }

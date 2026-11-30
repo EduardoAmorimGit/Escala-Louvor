@@ -25,6 +25,10 @@ public interface ScaleAssignmentRepository extends JpaRepository<ScaleAssignment
             + " and s.serviceDate >= ?2 order by s.serviceDate, s.startTime")
     List<ScaleAssignment> findPublishedUpcomingForUser(Long userId, LocalDate from);
 
+    @Query("select a from ScaleAssignment a join fetch a.service s join fetch a.instrument"
+            + " where a.user.id = ?1 and s.monthSchedule.id = ?2")
+    List<ScaleAssignment> findForUserInMonth(Long userId, Long monthScheduleId);
+
     @Query("select count(a) from ScaleAssignment a where a.service.id = ?1")
     long countByService(Long serviceId);
 }

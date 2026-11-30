@@ -8,7 +8,7 @@ import org.springframework.data.jpa.repository.Query;
 
 public interface ServiceSongRepository extends JpaRepository<ServiceSong, Long> {
 
-    @EntityGraph(attributePaths = {"song", "vocalists"})
+    @EntityGraph(attributePaths = {"song", "vocalists", "vocalists.user"})
     @Query("select ss from ServiceSong ss where ss.service.id = ?1 order by ss.position, ss.id")
     List<ServiceSong> findByService(Long serviceId);
 

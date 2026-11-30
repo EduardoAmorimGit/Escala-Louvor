@@ -10,14 +10,14 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
-import jakarta.persistence.JoinTable;
-import jakarta.persistence.ManyToMany;
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
-import java.util.LinkedHashSet;
-import java.util.Set;
+import java.util.ArrayList;
+import java.util.List;
 
-/** Música no repertório de um culto, com tom, link e vocalistas próprios daquele culto. */
+/** Música no repertório de um culto, com link, observações e os cantores (cada um no seu tom). */
 @Entity
 @Table(name = "service_songs")
 public class ServiceSong {
@@ -46,11 +46,8 @@ public class ServiceSong {
     @Column(length = 500)
     private String notes;
 
-    @ManyToMany
-    @JoinTable(name = "service_song_vocalists",
-            joinColumns = @JoinColumn(name = "service_song_id"),
-            inverseJoinColumns = @JoinColumn(name = "user_id"))
-    private Set<User> vocalists = new LinkedHashSet<>();
+    @OneToMany(mappedBy = "serviceSong", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<ServiceSongVocalist> vocalists = new ArrayList<>();
 
     protected ServiceSong() {
     }
@@ -71,5 +68,9 @@ public class ServiceSong {
     public void setLink(String link) { this.link = link; }
     public String getNotes() { return notes; }
     public void setNotes(String notes) { this.notes = notes; }
-    public Set<User> getVocalists() { return vocalists; }
+    public List<ServiceSongVocalist> getVocalists() { return vocalists; }
+
+    public void addVocalist(User user, String key) {
+        vocalists.add(new ServiceSongVocalist(this, user, key));
+    }
 }

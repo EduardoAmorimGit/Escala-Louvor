@@ -126,7 +126,7 @@ export function AppLayout() {
           </div>
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-semibold text-white">{user?.fullName}</p>
-            <p className="truncate text-xs text-navy-100/50">{user?.role === 'ADMIN' ? 'Administrador' : 'Músico'}</p>
+            <p className="truncate text-xs text-navy-100/50">{user?.role === 'ADMIN' ? 'Líder de louvor' : 'Músico'}</p>
           </div>
           <button onClick={logout} className="rounded-lg p-2 text-navy-100/60 transition-colors hover:bg-white/10 hover:text-white" aria-label="Sair" title="Sair">
             <LogOut className="size-4" />
