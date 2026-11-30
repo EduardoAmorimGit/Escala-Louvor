@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { api, errorMessage } from '../../api/client'
-import type { Musician, RepertoireItem, ScaleData, Song } from '../../api/types'
+import type { Musician, RepertoireItem, ScaleData, SingerKey, Song } from '../../api/types'
 import { Button, Chip, EmptyState, ErrorState, Input, Select, Spinner } from '../../components/ui'
 import { isUrl, linkLabel } from '../../lib/format'
 import { useApi } from '../../lib/useApi'
@@ -12,10 +12,11 @@ import { SongForm } from './Songs'
 interface Row {
   key: string
   songId: number
+  /** Tom geral: usado só quando ninguém canta (música instrumental). */
   songKey: string
   link: string
   notes: string
-  vocalistIds: number[]
+  singers: { userId: number; key: string }[]
 }
 
 let seq = 0
@@ -27,6 +28,7 @@ export function RepertoireEditor({ serviceId, scaleVersion, onSaved, onDirtyChan
   const scale = useApi<ScaleData>(`/api/admin/services/${serviceId}/scale?v=${scaleVersion}`)
   const songs = useApi<Song[]>('/api/admin/songs')
   const vocalists = useApi<Musician[]>('/api/admin/musicians?vocal=true&active=true')
+  const singerKeys = useApi<SingerKey[]>('/api/admin/singer-keys')
   const [rows, setRows] = useState<Row[]>([])
   const [toAdd, setToAdd] = useState('')
   const [saving, setSaving] = useState(false)
@@ -46,7 +48,7 @@ export function RepertoireEditor({ serviceId, scaleVersion, onSaved, onDirtyChan
           songKey: r.key && r.key !== r.originalKey ? r.key : '',
           link: r.link && r.link !== song?.link ? r.link : '',
           notes: r.notes ?? '',
-          vocalistIds: r.vocalists.map((v) => v.id),
+          singers: r.vocalists.map((v) => ({ userId: v.id, key: v.key ?? '' })),
         }
       }),
     )
@@ -58,6 +60,8 @@ export function RepertoireEditor({ serviceId, scaleVersion, onSaved, onDirtyChan
   const songMap = useMemo(() => new Map(songs.data?.map((s) => [s.id, s]) ?? []), [songs.data])
   // Quem está escalado no vocal deste culto aparece primeiro.
   const scaledVocal = useMemo(() => new Set(scale.data?.assignments.filter((a) => a.vocal).map((a) => a.userId) ?? []), [scale.data])
+  // Último tom de cada cantor em cada música ("songId:userId" -> tom).
+  const rememberedKeys = useMemo(() => new Map(singerKeys.data?.map((k) => [`${k.songId}:${k.userId}`, k.key]) ?? []), [singerKeys.data])
   const vocalOptions = useMemo(
     () => [...(vocalists.data ?? [])].sort((a, b) => Number(scaledVocal.has(b.id)) - Number(scaledVocal.has(a.id)) || a.fullName.localeCompare(b.fullName)),
     [vocalists.data, scaledVocal],
@@ -78,7 +82,7 @@ export function RepertoireEditor({ serviceId, scaleVersion, onSaved, onDirtyChan
     setDirty(true)
   }
   const addSong = (song: Song) => {
-    setRows([...rows, { key: rowKey(), songId: song.id, songKey: '', link: '', notes: '', vocalistIds: [] }])
+    setRows([...rows, { key: rowKey(), songId: song.id, songKey: '', link: '', notes: '', singers: [] }])
     setToAdd('')
     setDirty(true)
   }
@@ -89,9 +93,16 @@ export function RepertoireEditor({ serviceId, scaleVersion, onSaved, onDirtyChan
     setSaving(true)
     try {
       const saved = await api.put<RepertoireItem[]>(`/api/admin/services/${serviceId}/repertoire`, {
-        items: rows.map((r) => ({ songId: r.songId, key: r.songKey, link: r.link, notes: r.notes, vocalistIds: r.vocalistIds })),
+        items: rows.map((r) => ({
+          songId: r.songId,
+          key: r.singers.length ? null : r.songKey,
+          link: r.link,
+          notes: r.notes,
+          vocalists: r.singers.map((s) => ({ userId: s.userId, key: s.key })),
+        })),
       })
       repertoire.setData(saved)
+      singerKeys.reload()
       onSaved()
       toast.success('Repertório salvo.')
     } catch (err) {
@@ -148,8 +159,56 @@ export function RepertoireEditor({ serviceId, scaleVersion, onSaved, onDirtyChan
                           <Button size="sm" variant="ghost" onClick={() => { setRows(rows.filter((x) => x.key !== r.key)); setDirty(true) }} aria-label="Remover"><Trash2 className="size-4 text-red-600" /></Button>
                         </div>
                       </div>
-                      <div className="grid gap-2 sm:grid-cols-[90px_1fr_1fr]">
-                        <Input value={r.songKey} onChange={(e) => update(r.key, { songKey: e.target.value })} placeholder={song?.originalKey ? `Tom ${song.originalKey}` : 'Tom'} maxLength={10} aria-label="Tom" className="h-10" />
+                      <div>
+                        <p className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-slate-500"><Mic className="size-3.5" /> Quem canta e em qual tom</p>
+                        <div className="flex flex-wrap gap-1.5">
+                          {vocalOptions.length === 0 && <span className="text-sm text-slate-400">Nenhum músico ativo tem Vocal nas habilidades.</span>}
+                          {vocalOptions.map((v) => {
+                            const on = r.singers.some((x) => x.userId === v.id)
+                            const toggle = () =>
+                              update(r.key, {
+                                singers: on
+                                  ? r.singers.filter((x) => x.userId !== v.id)
+                                  : [...r.singers, { userId: v.id, key: rememberedKeys.get(`${r.songId}:${v.id}`) ?? song?.originalKey ?? '' }],
+                              })
+                            return (
+                              <Chip key={v.id} selected={on} onClick={toggle}>
+                                {shortName(v.fullName)}
+                                {scaledVocal.has(v.id) && <span className={on ? 'text-gold-300' : 'text-gold-600'} title="Escalado no vocal deste culto">•</span>}
+                              </Chip>
+                            )
+                          })}
+                        </div>
+                        {r.singers.length > 0 && (
+                          <div className="mt-2.5 grid gap-2 sm:grid-cols-2">
+                            {r.singers.map((sg) => {
+                              const person = vocalists.data?.find((v) => v.id === sg.userId)
+                              const last = rememberedKeys.get(`${r.songId}:${sg.userId}`)
+                              return (
+                                <div key={sg.userId} className="flex items-center gap-2 rounded-xl bg-gold-50/70 px-3 py-2 ring-1 ring-gold-100">
+                                  <Mic className="size-4 shrink-0 text-gold-600" />
+                                  <div className="min-w-0 flex-1">
+                                    <p className="truncate text-sm font-semibold text-navy-900">{person?.fullName ?? 'Cantor'}</p>
+                                    <p className="text-[11px] text-slate-500">{last ? `Último tom: ${last}` : 'Primeira vez nesta música'}</p>
+                                  </div>
+                                  <Input
+                                    value={sg.key}
+                                    onChange={(e) => update(r.key, { singers: r.singers.map((x) => (x.userId === sg.userId ? { ...x, key: e.target.value } : x)) })}
+                                    placeholder={song?.originalKey ?? 'Tom'}
+                                    maxLength={10}
+                                    aria-label={`Tom de ${person?.fullName ?? 'cantor'}`}
+                                    className="h-9 w-20 text-center font-semibold"
+                                  />
+                                </div>
+                              )
+                            })}
+                          </div>
+                        )}
+                      </div>
+                      <div className={r.singers.length ? 'grid gap-2 sm:grid-cols-2' : 'grid gap-2 sm:grid-cols-[110px_1fr_1fr]'}>
+                        {r.singers.length === 0 && (
+                          <Input value={r.songKey} onChange={(e) => update(r.key, { songKey: e.target.value })} placeholder={song?.originalKey ? `Tom ${song.originalKey}` : 'Tom'} maxLength={10} aria-label="Tom (sem cantor)" title="Tom da música quando ninguém canta" className="h-10" />
+                        )}
                         <div className="relative">
                           <Input value={r.link} onChange={(e) => update(r.key, { link: e.target.value })} placeholder={song?.link ? 'Link da música (padrão)' : 'Link de referência'} aria-label="Link" className={r.link || song?.link ? 'h-10 pr-9' : 'h-10'} />
                           {(r.link || song?.link) && isUrl(r.link || song?.link || '') && (
@@ -157,21 +216,6 @@ export function RepertoireEditor({ serviceId, scaleVersion, onSaved, onDirtyChan
                           )}
                         </div>
                         <Input value={r.notes} onChange={(e) => update(r.key, { notes: e.target.value })} placeholder="Observações" maxLength={500} aria-label="Observações" className="h-10" />
-                      </div>
-                      <div>
-                        <p className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-slate-500"><Mic className="size-3.5" /> Quem canta</p>
-                        <div className="flex flex-wrap gap-1.5">
-                          {vocalOptions.length === 0 && <span className="text-sm text-slate-400">Nenhum músico ativo tem Vocal nas habilidades.</span>}
-                          {vocalOptions.map((v) => {
-                            const on = r.vocalistIds.includes(v.id)
-                            return (
-                              <Chip key={v.id} selected={on} onClick={() => update(r.key, { vocalistIds: on ? r.vocalistIds.filter((x) => x !== v.id) : [...r.vocalistIds, v.id] })}>
-                                {shortName(v.fullName)}
-                                {scaledVocal.has(v.id) && <span className={on ? 'text-gold-300' : 'text-gold-600'} title="Escalado no vocal deste culto">•</span>}
-                              </Chip>
-                            )
-                          })}
-                        </div>
                       </div>
                     </div>
                   </div>

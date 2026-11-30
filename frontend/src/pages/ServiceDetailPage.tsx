@@ -1,15 +1,20 @@
-import { ArrowLeft, ExternalLink, Mic, Music4, Users } from 'lucide-react'
+import { ArrowLeft, Check, ExternalLink, Mic, Music4, Users } from 'lucide-react'
+import { useState } from 'react'
+import { toast } from 'sonner'
+import { api, errorMessage } from '../api/client'
 import { Link, useParams } from 'react-router-dom'
-import type { ServiceDetail } from '../api/types'
+import type { RepertoireItem, ServiceDetail, VocalistRef } from '../api/types'
+import { useAuth } from '../auth/AuthContext'
 import { ActiveBadge, ScaleBadge } from '../components/shared'
-import { Badge, Card, CardHeader, EmptyState, ErrorState, PageHeader, Spinner } from '../components/ui'
+import { Badge, Button, Card, CardHeader, EmptyState, ErrorState, Input, PageHeader, Spinner } from '../components/ui'
 import { linkLabel, serviceTitle, plural } from '../lib/format'
 import { useApi } from '../lib/useApi'
 
 /** Detalhes do culto e repertório. Admin vê qualquer culto; músico só os da sua escala publicada. */
 export default function ServiceDetailPage({ admin }: { admin?: boolean }) {
   const { id } = useParams()
-  const { data, error, loading, reload } = useApi<ServiceDetail>(admin ? `/api/admin/services/${id}/detail` : `/api/me/services/${id}`)
+  const { user } = useAuth()
+  const { data, setData, error, loading, reload } = useApi<ServiceDetail>(admin ? `/api/admin/services/${id}/detail` : `/api/me/services/${id}`)
   const back = admin ? '/admin/cultos' : '/app/escala'
 
   return (
@@ -73,15 +78,25 @@ export default function ServiceDetailPage({ admin }: { admin?: boolean }) {
                           </div>
                           <div className="flex items-center gap-2">
                             <span className="rounded-md bg-navy-900 px-2.5 py-1 text-sm font-semibold text-white" title="Tom">
-                              Tom {r.key ?? '—'}
+                              {r.key ? `Tom ${r.key}` : r.vocalists.length ? 'Tom por cantor' : 'Tom —'}
                             </span>
                           </div>
                         </div>
                         <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
-                          <span className="flex items-center gap-1.5 text-slate-600">
-                            <Mic className="size-4 text-gold-500" />
-                            {r.vocalists.length ? r.vocalists.map((v) => v.fullName.split(' ')[0]).join(' e ') : 'Vocal não definido'}
-                          </span>
+                          {r.vocalists.length === 0 && (
+                            <span className="flex items-center gap-1.5 text-slate-500"><Mic className="size-4 text-gold-500" /> Vocal não definido</span>
+                          )}
+                          {r.vocalists.map((v) =>
+                            !admin && v.id === user?.id ? (
+                              <MyKey key={v.id} serviceId={data.service.id} item={r} me={v} onSaved={setData} />
+                            ) : (
+                              <span key={v.id} className="inline-flex items-center gap-1.5 rounded-full bg-gold-50 px-2.5 py-1 text-slate-700 ring-1 ring-gold-100">
+                                <Mic className="size-3.5 text-gold-600" />
+                                {v.fullName.split(' ')[0]}
+                                {v.key && <strong className="text-navy-900">· {v.key}</strong>}
+                              </span>
+                            ),
+                          )}
                           {r.link && (
                             <a href={r.link} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-medium text-navy-700 hover:underline">
                               <ExternalLink className="size-3.5" /> {linkLabel(r.link)}
@@ -99,5 +114,45 @@ export default function ServiceDetailPage({ admin }: { admin?: boolean }) {
         </>
       ) : null}
     </>
+  )
+}
+
+/** O cantor vê e altera o próprio tom; o novo tom fica como padrão dele nesta música. */
+function MyKey({ serviceId, item, me, onSaved }: { serviceId: number; item: RepertoireItem; me: VocalistRef; onSaved: (d: ServiceDetail) => void }) {
+  const [value, setValue] = useState(me.key ?? '')
+  const [saving, setSaving] = useState(false)
+  const changed = value.trim() !== (me.key ?? '') && value.trim() !== ''
+
+  const save = async () => {
+    setSaving(true)
+    try {
+      onSaved(await api.put<ServiceDetail>(`/api/me/services/${serviceId}/repertoire/${item.id}/key`, { key: value.trim() }))
+      toast.success(`Seu tom em “${item.title}” agora é ${value.trim()}.`)
+    } catch (err) {
+      toast.error(errorMessage(err))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <span className="inline-flex items-center gap-2 rounded-full bg-navy-900 py-1 pr-1 pl-3 text-white">
+      <Mic className="size-3.5 text-gold-300" />
+      <span className="text-sm font-semibold">Seu tom</span>
+      <Input
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+        onKeyDown={(e) => e.key === 'Enter' && changed && save()}
+        placeholder={item.originalKey ?? 'Tom'}
+        maxLength={10}
+        aria-label={`Seu tom em ${item.title}`}
+        className="h-7 w-16 rounded-full px-2 text-center text-sm font-bold"
+      />
+      {changed && (
+        <Button size="sm" variant="gold" onClick={save} loading={saving} className="h-7 rounded-full px-2.5" aria-label="Salvar meu tom">
+          <Check className="size-3.5" />
+        </Button>
+      )}
+    </span>
   )
 }
