@@ -1,6 +1,7 @@
 import { ChevronDown, X } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { cx } from './ui'
 
 const NOTES = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B']
@@ -35,6 +36,8 @@ export function KeyPicker({ value, onChange, label, align = 'left', defaultOpen 
   const current = parse(value)
   const [minor, setMinor] = useState(current.minor)
   const root = useRef<HTMLSpanElement>(null)
+  const panel = useRef<HTMLDivElement>(null)
+  const [pos, setPos] = useState<{ top: number; left: number } | null>(null)
 
   const onCloseRef = useRef(onClose)
   onCloseRef.current = onClose
@@ -48,15 +51,31 @@ export function KeyPicker({ value, onChange, label, align = 'left', defaultOpen 
   }, [open])
   useEffect(() => {
     if (!open) return
-    const onDown = (e: MouseEvent) => !root.current?.contains(e.target as Node) && close()
+    // O seletor é desenhado por cima da página (portal), alinhado ao tom clicado.
+    const place = () => {
+      const r = root.current?.getBoundingClientRect()
+      if (!r) return
+      const width = 240
+      const left = align === 'right' ? r.right - width : r.left
+      setPos({ top: r.bottom + 8, left: Math.max(8, Math.min(left, window.innerWidth - width - 8)) })
+    }
+    place()
+    const onDown = (e: MouseEvent) => {
+      const t = e.target as Node
+      if (!root.current?.contains(t) && !panel.current?.contains(t)) close()
+    }
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close()
     document.addEventListener('mousedown', onDown)
     document.addEventListener('keydown', onKey)
+    window.addEventListener('scroll', close, true)
+    window.addEventListener('resize', close)
     return () => {
       document.removeEventListener('mousedown', onDown)
       document.removeEventListener('keydown', onKey)
+      window.removeEventListener('scroll', close, true)
+      window.removeEventListener('resize', close)
     }
-  }, [open, close])
+  }, [open, close, align])
 
   const pick = (note: string) => {
     onChange(note + (minor ? 'm' : ''))
@@ -83,17 +102,20 @@ export function KeyPicker({ value, onChange, label, align = 'left', defaultOpen 
         <KeyBadge value={value} className="group-hover:ring-2 group-hover:ring-gold-300/60" />
         <ChevronDown className="size-3 opacity-60" aria-hidden />
       </button>
+      {createPortal(
       <AnimatePresence>
-        {open && (
+        {open && pos && (
           <motion.div
+            ref={panel}
             role="dialog"
             aria-label={label}
+            style={{ position: 'fixed', top: pos.top, left: pos.left }}
             onClick={(e) => e.stopPropagation()}
             initial={{ opacity: 0, y: -4, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -4, scale: 0.96 }}
             transition={{ duration: 0.15 }}
-            className={cx('absolute top-full z-40 mt-2 w-60 rounded-2xl bg-white p-3 text-slate-700 shadow-(--shadow-pop)', align === 'right' ? 'right-0 origin-top-right' : 'left-0 origin-top-left')}
+            className={cx('z-[60] w-60 rounded-2xl bg-white p-3 text-slate-700 shadow-(--shadow-pop)', align === 'right' ? 'origin-top-right' : 'origin-top-left')}
           >
             <div className="mb-2.5 grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1 text-xs font-bold">
               {[false, true].map((m) => (
@@ -140,7 +162,9 @@ export function KeyPicker({ value, onChange, label, align = 'left', defaultOpen 
             )}
           </motion.div>
         )}
-      </AnimatePresence>
+      </AnimatePresence>,
+      document.body,
+      )}
     </span>
   )
 }
