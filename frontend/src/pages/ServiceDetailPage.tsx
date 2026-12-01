@@ -1,7 +1,8 @@
-import { ArrowLeft, ExternalLink, Mic, Music4, Users } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, ExternalLink, Mic, Music4, Users } from 'lucide-react'
 import { toast } from 'sonner'
 import { api, errorMessage } from '../api/client'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { ParticipationButtons } from '../components/ParticipationPrompt'
 import type { RepertoireItem, ServiceDetail } from '../api/types'
 import { useAuth } from '../auth/AuthContext'
 import { ActiveBadge, ScaleBadge } from '../components/shared'
@@ -14,6 +15,7 @@ import { useApi } from '../lib/useApi'
 export default function ServiceDetailPage({ admin }: { admin?: boolean }) {
   const { id } = useParams()
   const { user } = useAuth()
+  const navigate = useNavigate()
   const { data, setData, error, loading, reload } = useApi<ServiceDetail>(admin ? `/api/admin/services/${id}/detail` : `/api/me/services/${id}`)
   const back = admin ? '/admin/cultos' : '/app/escala'
 
@@ -39,6 +41,22 @@ export default function ServiceDetailPage({ admin }: { admin?: boolean }) {
               </>
             }
           />
+          {data.myParticipation === 'PENDING' && (
+            <div className="mb-6 flex flex-wrap items-center gap-4 rounded-2xl bg-amber-50 px-5 py-4 ring-1 ring-amber-200">
+              <AlertTriangle className="size-5 shrink-0 text-amber-600" />
+              <div className="min-w-56 flex-1">
+                <p className="font-bold text-amber-900">Você foi escalado sem ter marcado disponibilidade.</p>
+                <p className="text-sm text-amber-800">Confirme se vai participar. Enquanto não confirmar, você não aparece na escala para a equipe.</p>
+              </div>
+              <ParticipationButtons
+                serviceId={data.service.id}
+                onAnswered={(detail) => {
+                  if (detail) setData(detail)
+                  else navigate('/app/escala')
+                }}
+              />
+            </div>
+          )}
           <div className="grid gap-6 lg:grid-cols-[1fr_1.6fr]">
             <Card className="self-start">
               <CardHeader title={<span className="flex items-center gap-2"><Users className="size-4 text-navy-600" /> Equipe escalada</span>} />
@@ -53,6 +71,8 @@ export default function ServiceDetailPage({ admin }: { admin?: boolean }) {
                         <p className="truncate font-medium text-slate-800">{m.fullName}</p>
                         <div className="mt-0.5 flex flex-wrap gap-1">
                           {m.functions.map((f) => <Badge key={f.name} tone={f.vocal ? 'gold' : 'navy'}>{f.name}</Badge>)}
+                          {admin && m.participation === 'PENDING' && <Badge tone="amber">Aguardando confirmação</Badge>}
+                          {admin && m.participation === 'DECLINED' && <Badge tone="red">Recusou</Badge>}
                         </div>
                       </div>
                     </li>

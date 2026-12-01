@@ -151,6 +151,7 @@ function TeamEditor({ serviceId, onSaved, onGoToSongs, onDirtyChange }: { servic
   const byId = useMemo(() => new Map(data?.candidates.map((c) => [c.id, c]) ?? []), [data])
   // Nomes também de quem já está na escala mas foi desativado (não aparece entre os candidatos).
   const names = useMemo(() => new Map(data?.assignments.map((a) => [a.userId, a.fullName]) ?? []), [data])
+  const participation = useMemo(() => new Map(data?.assignments.map((a) => [a.userId, a.participation]) ?? []), [data])
   const original = useMemo(() => JSON.stringify(data?.assignments.map((a) => ({ userId: a.userId, instrumentId: a.instrumentId })) ?? []), [data])
   const dirty = !!data && JSON.stringify(slots) !== original
   useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange])
@@ -236,6 +237,8 @@ function TeamEditor({ serviceId, onSaved, onGoToSongs, onDirtyChange }: { servic
                   {assigned.map((s) => {
                     const m = byId.get(s.userId)
                     const st = m?.status ?? 'PENDING'
+                    // Situação salva (escala publicada): aguardando confirmação ou recusou.
+                    const part = participation.get(s.userId)
                     return (
                       <motion.span
                         layout
@@ -247,8 +250,10 @@ function TeamEditor({ serviceId, onSaved, onGoToSongs, onDirtyChange }: { servic
                         className={cx('inline-flex h-9 items-center gap-2 rounded-lg pr-1 pl-3 text-sm font-semibold ring-1 ring-inset', st === 'AVAILABLE' ? 'bg-emerald-50 text-emerald-800 ring-emerald-200' : st === 'UNAVAILABLE' ? 'bg-red-50 text-red-800 ring-red-200' : 'bg-slate-50 text-slate-700 ring-slate-200')}
                       >
                         {st !== 'AVAILABLE' && <AlertTriangle className="size-3.5" aria-label={STATUS_LABEL[st]} />}
-                        {m?.fullName ?? names.get(s.userId) ?? 'Músico'}
+                        <span className={part === 'DECLINED' ? 'line-through opacity-70' : ''}>{m?.fullName ?? names.get(s.userId) ?? 'Músico'}</span>
                         {!m && <span className="text-xs font-normal">(desativado)</span>}
+                        {published && part === 'PENDING' && <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-bold text-amber-800">aguardando confirmação</span>}
+                        {part === 'DECLINED' && <span className="rounded bg-red-100 px-1.5 py-0.5 text-[11px] font-bold text-red-700">recusou</span>}
                         <button onClick={() => remove(s)} className="rounded p-1 hover:bg-black/5" aria-label={`Remover ${m?.fullName ?? names.get(s.userId)} de ${f.name}`}><X className="size-3.5" /></button>
                       </motion.span>
                     )
@@ -279,7 +284,7 @@ function TeamEditor({ serviceId, onSaved, onGoToSongs, onDirtyChange }: { servic
         <div className="flex gap-3">
           <AlertTriangle className="mt-0.5 size-5 shrink-0 text-amber-600" />
           <div className="text-sm text-slate-700">
-            <p>Estes integrantes não marcaram disponibilidade para este culto:</p>
+            <p>Estes integrantes não marcaram disponibilidade para este culto. Ao publicar, cada um recebe um aviso para confirmar se vai participar; só entra na escala quem confirmar.</p>
             <ul className="mt-3 space-y-1">
               {confirm?.people.map((p) => (
                 <li key={p.id} className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-1.5">

@@ -4,6 +4,7 @@ import type { MusicianDashboard as Data } from '../../api/types'
 import { useAuth } from '../../auth/AuthContext'
 import { useBand } from '../../auth/BandContext'
 import { Hero } from '../../components/Hero'
+import { ParticipationButtons } from '../../components/ParticipationPrompt'
 import { FadeIn, StaggerItem, StaggerList } from '../../components/motion'
 import { ServiceLine } from '../../components/shared'
 import { Badge, Button, Card, CardHeader, EmptyState, ErrorState, Spinner, cx } from '../../components/ui'
@@ -33,6 +34,25 @@ export default function MusicianDashboard() {
             </div></StaggerItem>
           ))}
         </StaggerList>
+      )}
+
+      {data.pendingConfirmations.length > 0 && (
+        <FadeIn delay={0.05}>
+          <Card className="mb-6 overflow-hidden ring-2 ring-amber-200">
+            <CardHeader title="Confirme sua participação" description="Você foi escalado nestes cultos sem ter marcado disponibilidade. Só entra na escala quem confirmar." />
+            <ul className="divide-y divide-slate-100">
+              {data.pendingConfirmations.map((e) => (
+                <li key={e.service.id} className="flex flex-wrap items-center gap-4 px-5 py-4">
+                  <div className="min-w-56 flex-1">
+                    <ServiceLine service={e.service} />
+                    <div className="mt-2 flex flex-wrap gap-1 sm:ml-15">{e.myFunctions.map((f) => <Badge key={f} tone="gold">{f}</Badge>)}</div>
+                  </div>
+                  <ParticipationButtons serviceId={e.service.id} onAnswered={() => reload()} />
+                </li>
+              ))}
+            </ul>
+          </Card>
+        </FadeIn>
       )}
 
       <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
