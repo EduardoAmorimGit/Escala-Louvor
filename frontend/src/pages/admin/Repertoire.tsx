@@ -1,11 +1,12 @@
 import { ArrowDown, ArrowUp, ExternalLink, ListMusic, Mic, Plus, Save, Trash2, X } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { api, errorMessage } from '../../api/client'
 import type { Musician, RepertoireItem, ScaleData, SingerKey, Song } from '../../api/types'
 import { SingerKeyChip } from '../../components/KeyPicker'
-import { Button, Chip, EmptyState, ErrorState, Input, Select, Spinner } from '../../components/ui'
+import { Popover } from '../../components/Popover'
+import { Button, EmptyState, ErrorState, Input, Select, Spinner } from '../../components/ui'
 import { isUrl, linkLabel } from '../../lib/format'
 import { useApi } from '../../lib/useApi'
 import { SongForm } from './Songs'
@@ -35,6 +36,7 @@ export function RepertoireEditor({ serviceId, scaleVersion, onSaved, onDirtyChan
   const [saving, setSaving] = useState(false)
   const [creating, setCreating] = useState(false)
   const [dirty, setDirty] = useState(false)
+  const [openPicker, setOpenPicker] = useState<string | null>(null)
 
   useEffect(() => {
     if (!repertoire.data) return
@@ -63,6 +65,13 @@ export function RepertoireEditor({ serviceId, scaleVersion, onSaved, onDirtyChan
   const scaledVocal = useMemo(() => new Set(scale.data?.assignments.filter((a) => a.vocal).map((a) => a.userId) ?? []), [scale.data])
   // Último tom de cada cantor em cada música ("songId:userId" -> tom).
   const rememberedKeys = useMemo(() => new Map(singerKeys.data?.map((k) => [`${k.songId}:${k.userId}`, k.key]) ?? []), [singerKeys.data])
+  // Nomes dos cantores (inclui quem já estava no repertório e foi desativado depois).
+  const singerNames = useMemo(() => {
+    const names = new Map<number, string>()
+    repertoire.data?.forEach((r) => r.vocalists.forEach((v) => names.set(v.id, v.fullName)))
+    vocalists.data?.forEach((v) => names.set(v.id, v.fullName))
+    return names
+  }, [repertoire.data, vocalists.data])
   const vocalOptions = useMemo(
     () => [...(vocalists.data ?? [])].sort((a, b) => Number(scaledVocal.has(b.id)) - Number(scaledVocal.has(a.id)) || a.fullName.localeCompare(b.fullName)),
     [vocalists.data, scaledVocal],
@@ -163,33 +172,39 @@ export function RepertoireEditor({ serviceId, scaleVersion, onSaved, onDirtyChan
                       <div>
                         <p className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-slate-500"><Mic className="size-3.5" /> Quem canta</p>
                         <div className="flex flex-wrap items-center gap-1.5">
-                          {vocalOptions.length === 0 && <span className="text-sm text-slate-400">Nenhum músico ativo tem Vocal nas habilidades.</span>}
-                          {vocalOptions.map((v) => {
-                            const chosen = r.singers.find((x) => x.userId === v.id)
-                            const add = () => update(r.key, { singers: [...r.singers, { userId: v.id, key: rememberedKeys.get(`${r.songId}:${v.id}`) ?? '' }] })
-                            const removeSinger = () => update(r.key, { singers: r.singers.filter((x) => x.userId !== v.id) })
-                            if (chosen) {
-                              return (
-                                <span key={v.id} className="inline-flex items-center">
-                                  <SingerKeyChip
-                                    name={shortName(v.fullName)}
-                                    value={chosen.key}
-                                    highlight
-                                    onKeyChange={(k) => update(r.key, { singers: r.singers.map((x) => (x.userId === v.id ? { ...x, key: k ?? '' } : x)) })}
-                                  />
-                                  <button type="button" onClick={removeSinger} className="-ml-1 grid size-6 place-items-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-red-600" aria-label={`Tirar ${v.fullName} desta música`}>
-                                    <X className="size-3.5" />
-                                  </button>
-                                </span>
-                              )
-                            }
+                          {/* Só quem foi escolhido para esta música aparece, com o tom ao lado. */}
+                          {r.singers.map((sg) => {
+                            const name = singerNames.get(sg.userId) ?? 'Cantor'
                             return (
-                              <Chip key={v.id} selected={false} onClick={add}>
-                                <Plus className="size-3.5" aria-hidden /> {shortName(v.fullName)}
-                                {scaledVocal.has(v.id) && <span className="text-gold-600" title="Escalado no vocal deste culto">•</span>}
-                              </Chip>
+                              <span key={sg.userId} className="inline-flex items-center">
+                                <SingerKeyChip
+                                  name={shortName(name)}
+                                  value={sg.key}
+                                  highlight
+                                  defaultOpen={openPicker === `${r.key}:${sg.userId}`}
+                                  onClose={() => setOpenPicker(null)}
+                                  onKeyChange={(k) => update(r.key, { singers: r.singers.map((x) => (x.userId === sg.userId ? { ...x, key: k ?? '' } : x)) })}
+                                />
+                                <button type="button" onClick={() => update(r.key, { singers: r.singers.filter((x) => x.userId !== sg.userId) })} className="-ml-1 grid size-6 place-items-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-red-600" aria-label={`Tirar ${name} desta música`}>
+                                  <X className="size-3.5" />
+                                </button>
+                              </span>
                             )
                           })}
+                          {vocalOptions.length === 0 ? (
+                            <span className="text-sm text-slate-400">Nenhum músico ativo tem Vocal nas habilidades.</span>
+                          ) : (
+                            <AddSingerButton
+                              options={vocalOptions.filter((v) => !r.singers.some((x) => x.userId === v.id))}
+                              scaled={scaledVocal}
+                              onPick={(v) => {
+                                const key = rememberedKeys.get(`${r.songId}:${v.id}`) ?? ''
+                                update(r.key, { singers: [...r.singers, { userId: v.id, key }] })
+                                // Sem tom cadastrado no banco: já abre o seletor de tom.
+                                if (!key) setOpenPicker(`${r.key}:${v.id}`)
+                              }}
+                            />
+                          )}
                         </div>
                       </div>
                       <div className="grid gap-2 sm:grid-cols-2">
@@ -211,7 +226,6 @@ export function RepertoireEditor({ serviceId, scaleVersion, onSaved, onDirtyChan
       )}
 
       <div className="sticky bottom-0 flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 bg-white/95 px-5 py-3 backdrop-blur">
-        {scaledVocal.size > 0 && <span className="mr-auto text-xs text-slate-500"><span className="text-gold-600">•</span> escalado no vocal deste culto</span>}
         <AnimatePresence>{dirty && <motion.span initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="text-xs font-semibold text-amber-700">Alterações não salvas</motion.span>}</AnimatePresence>
         <Button onClick={save} loading={saving} disabled={!dirty}><Save className="size-4" /> Salvar repertório</Button>
       </div>
@@ -227,6 +241,45 @@ export function RepertoireEditor({ serviceId, scaleVersion, onSaved, onDirtyChan
           }}
         />
       )}
+    </>
+  )
+}
+
+/** Botão "+ Cantor": lista os vocais ainda não escolhidos para a música (escalados no vocal primeiro). */
+function AddSingerButton({ options, scaled, onPick }: { options: Musician[]; scaled: Set<number>; onPick: (m: Musician) => void }) {
+  const [open, setOpen] = useState(false)
+  const button = useRef<HTMLButtonElement>(null)
+  if (options.length === 0) return null
+  return (
+    <>
+      <button
+        ref={button}
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        className="inline-flex h-9 items-center gap-1 rounded-full border border-dashed border-slate-300 px-3 text-sm font-semibold text-slate-500 transition-colors hover:border-navy-500 hover:text-navy-900"
+      >
+        <Plus className="size-4" /> Cantor
+      </button>
+      <Popover anchor={button} open={open} onClose={() => setOpen(false)} width={240}>
+        <p className="px-2.5 pt-1 pb-1.5 text-[11px] font-bold tracking-wider text-slate-400 uppercase">Quem vai cantar?</p>
+        {options.map((m) => (
+          <button
+            key={m.id}
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              onPick(m)
+              setOpen(false)
+            }}
+            className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-sm text-slate-700 hover:bg-navy-50 hover:text-navy-900 focus:bg-navy-50 focus:outline-none"
+          >
+            {m.fullName}
+            {scaled.has(m.id) && <span className="text-[11px] font-semibold text-gold-600">no vocal</span>}
+          </button>
+        ))}
+      </Popover>
     </>
   )
 }
