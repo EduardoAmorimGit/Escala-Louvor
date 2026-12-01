@@ -33,14 +33,17 @@ public class ScaleService {
     private final AvailabilityService availabilityService;
     private final InstrumentService instrumentService;
     private final UserRepository users;
+    private final br.com.escalalouvor.user.MusicianProfileRepository profiles;
 
     public ScaleService(ScaleAssignmentRepository assignments, ScheduleService scheduleService,
-            AvailabilityService availabilityService, InstrumentService instrumentService, UserRepository users) {
+            AvailabilityService availabilityService, InstrumentService instrumentService, UserRepository users,
+            br.com.escalalouvor.user.MusicianProfileRepository profiles) {
         this.assignments = assignments;
         this.scheduleService = scheduleService;
         this.availabilityService = availabilityService;
         this.instrumentService = instrumentService;
         this.users = users;
+        this.profiles = profiles;
     }
 
     @Transactional(readOnly = true)
@@ -85,8 +88,15 @@ public class ScaleService {
         Map<Long, Instrument> instrumentCache = new HashMap<>();
         for (AssignmentRequest r : requested) {
             Instrument instrument = instrumentCache.computeIfAbsent(r.instrumentId(), instrumentService::get);
-            if (!instrument.isActive() && !currentPairs.contains(r.userId() + ":" + r.instrumentId())) {
+            boolean alreadySaved = currentPairs.contains(r.userId() + ":" + r.instrumentId());
+            if (!instrument.isActive() && !alreadySaved) {
                 throw ApiException.badRequest("O instrumento " + instrument.getName() + " está desativado.");
+            }
+            // Só pode exercer a função quem tem essa habilidade no cadastro.
+            boolean hasSkill = profiles.findByUserId(r.userId()).map(p -> p.plays(r.instrumentId())).orElse(false);
+            if (!hasSkill && !alreadySaved) {
+                throw ApiException.badRequest(musicians.get(r.userId()).getFullName() + " não tem "
+                        + instrument.getName() + " nas habilidades do cadastro.");
             }
         }
         Set<Long> withInstrument = new HashSet<>();

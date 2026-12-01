@@ -141,7 +141,6 @@ function TeamEditor({ serviceId, onSaved, onGoToSongs, onDirtyChange }: { servic
   const { data, setData, error, loading, reload } = useApi<ScaleData>(`/api/admin/services/${serviceId}/scale`)
   const instruments = useApi<Instrument[]>('/api/admin/instruments')
   const [slots, setSlots] = useState<Slot[]>([])
-  const [showAll, setShowAll] = useState(false)
   const [saving, setSaving] = useState<ScaleStatus | null>(null)
   const [confirm, setConfirm] = useState<{ status: ScaleStatus; people: MusicianAvailability[] } | null>(null)
 
@@ -208,7 +207,8 @@ function TeamEditor({ serviceId, onSaved, onGoToSongs, onDirtyChange }: { servic
 
   const candidatesFor = (instrumentId: number) =>
     data.candidates
-      .filter((c) => showAll || c.instruments.some((i) => i.id === instrumentId))
+      // Só quem tem a habilidade (instrumento ou Vocal) no cadastro.
+      .filter((c) => c.instruments.some((i) => i.id === instrumentId))
       .filter((c) => !slots.some((s) => s.userId === c.id && s.instrumentId === instrumentId))
       .sort((a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status] || a.fullName.localeCompare(b.fullName))
 
@@ -220,10 +220,6 @@ function TeamEditor({ serviceId, onSaved, onGoToSongs, onDirtyChange }: { servic
           <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-full bg-slate-400" /> Não respondeu</span>
           <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-full bg-red-500" /> Indisponível</span>
         </div>
-        <label className="flex items-center gap-2 text-xs text-slate-600">
-          <input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} className="size-4 rounded border-slate-300" />
-          Mostrar quem não tem a habilidade
-        </label>
       </div>
 
       <ul className="divide-y divide-slate-100">

@@ -89,6 +89,18 @@ class ScaleServiceIT extends IntegrationTest {
     }
 
     @Test
+    void soEscalaQuemTemAHabilidade() {
+        ServiceResponse service = scheduleService.generate(2032, 5).month().services().get(0);
+        User baterista = musician("Só Bateria", false, List.of(instrumentId("Bateria")));
+        assertThatThrownBy(() -> scaleService.save(service.id(), List.of(new AssignmentRequest(baterista.getId(),
+                instrumentId("Violão"))), ScaleStatus.DRAFT))
+                .isInstanceOf(ApiException.class)
+                .hasMessageContaining("não tem Violão");
+        assertThat(scaleService.save(service.id(), List.of(new AssignmentRequest(baterista.getId(), instrumentId("Bateria"))),
+                ScaleStatus.DRAFT).assignments()).hasSize(1);
+    }
+
+    @Test
     void naoPublicaEscalaVazia() {
         ServiceResponse service = scheduleService.generate(2032, 2).month().services().get(0);
         assertThatThrownBy(() -> scaleService.save(service.id(), List.of(), ScaleStatus.PUBLISHED))
