@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, ExternalLink, ListMusic, Mic, Plus, Save, Trash2, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, ExternalLink, ListMusic, Mic, Plus, Repeat, Save, Trash2, X } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
@@ -268,7 +268,7 @@ function AddSingerButton({ options, scaled, onPick, label }: { options: Musician
         aria-expanded={open}
         className="inline-flex h-9 items-center gap-1 rounded-full border border-dashed border-slate-300 px-3 text-sm font-semibold text-slate-500 transition-colors hover:border-navy-500 hover:text-navy-900"
       >
-        <Plus className="size-4" /> {label}
+        {label === 'Trocar' ? <Repeat className="size-4" /> : <Plus className="size-4" />} {label}
       </button>
       <Popover anchor={button} open={open} onClose={() => setOpen(false)} width={240}>
         <p className="px-2.5 pt-1 pb-1.5 text-[11px] font-bold tracking-wider text-slate-400 uppercase">Quem vai cantar?</p>
