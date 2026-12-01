@@ -1,4 +1,4 @@
-import { Mail, Pencil, Search, UserPlus, Users } from 'lucide-react'
+import { Check, Copy, KeyRound, Mail, MessageCircle, Pencil, Search, UserPlus, Users } from 'lucide-react'
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -21,6 +21,7 @@ export default function Musicians() {
   const { data, error, loading, reload, setData } = useApi<Musician[]>(`/api/admin/musicians?${query}`)
   const instruments = useApi<Instrument[]>('/api/admin/instruments')
   const [editing, setEditing] = useState<Musician | null>(null)
+  const [resetFor, setResetFor] = useState<Musician | null>(null)
 
   const filtered = (data ?? []).filter((m) => {
     const t = q.trim().toLowerCase()
@@ -98,7 +99,10 @@ export default function Musicians() {
                       </div>
                     </td>
                     <td className="px-5 py-3 text-right">
-                      <Button size="sm" variant="ghost" onClick={() => setEditing(m)}><Pencil className="size-4" /> Editar</Button>
+                      <div className="flex justify-end gap-1">
+                        <Button size="sm" variant="ghost" onClick={() => setResetFor(m)} disabled={!m.active} title={m.active ? 'Gerar link de nova senha' : 'Reative o músico para gerar o link'}><KeyRound className="size-4" /> Nova senha</Button>
+                        <Button size="sm" variant="ghost" onClick={() => setEditing(m)}><Pencil className="size-4" /> Editar</Button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -107,6 +111,8 @@ export default function Musicians() {
           </div>
         )}
       </Card>
+
+      {resetFor && <ResetLinkModal musician={resetFor} onClose={() => setResetFor(null)} />}
 
       {editing && (
         <MusicianForm
@@ -190,6 +196,78 @@ function MusicianForm({ musician, instruments, onClose, onSaved }: { musician: M
         </div>
         <button type="submit" className="hidden" />
       </form>
+    </Modal>
+  )
+}
+
+/** Gera o link de nova senha e oferece copiar ou enviar pelo WhatsApp. */
+function ResetLinkModal({ musician, onClose }: { musician: Musician; onClose: () => void }) {
+  const [link, setLink] = useState<{ url: string; expiresAt: string } | null>(null)
+  const [loading, setLoading] = useState(false)
+  const [copied, setCopied] = useState(false)
+  const firstName = musician.fullName.split(' ')[0]
+
+  const generate = async () => {
+    setLoading(true)
+    try {
+      const r = await api.post<{ token: string; expiresAt: string }>(`/api/admin/musicians/${musician.id}/password-reset`)
+      setLink({ url: `${window.location.origin}/redefinir-senha/${r.token}`, expiresAt: r.expiresAt })
+    } catch (err) {
+      toast.error(errorMessage(err))
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const copy = async () => {
+    if (!link) return
+    try {
+      await navigator.clipboard.writeText(link.url)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 1800)
+    } catch {
+      toast.error('Não foi possível copiar. Selecione o link e copie manualmente.')
+    }
+  }
+
+  const until = link ? new Date(link.expiresAt).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : ''
+  const message = link ? encodeURIComponent(`Olá, ${firstName}! Use este link para criar uma nova senha da escala de louvor (vale até ${until}): ${link.url}`) : ''
+
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title="Link de nova senha"
+      footer={
+        link ? (
+          <Button variant="secondary" onClick={onClose}>Fechar</Button>
+        ) : (
+          <>
+            <Button variant="secondary" onClick={onClose}>Cancelar</Button>
+            <Button onClick={generate} loading={loading}><KeyRound className="size-4" /> Gerar link</Button>
+          </>
+        )
+      }
+    >
+      {!link ? (
+        <div className="space-y-2 text-sm text-slate-700">
+          <p>Gerar um link para <strong>{musician.fullName}</strong> criar uma nova senha?</p>
+          <p className="text-slate-500">O link vale por 24 horas e funciona uma única vez. Se já existir um link anterior, ele deixa de valer.</p>
+        </div>
+      ) : (
+        <div className="space-y-4">
+          <div className="flex items-center gap-2 rounded-xl bg-slate-50 p-1.5 pl-4 ring-1 ring-slate-200">
+            <p className="min-w-0 flex-1 truncate font-mono text-sm text-navy-800">{link.url}</p>
+            <Button size="sm" variant={copied ? 'secondary' : 'primary'} onClick={copy} className="w-28">
+              {copied ? <><Check className="size-4 text-emerald-600" /> Copiado</> : <><Copy className="size-4" /> Copiar</>}
+            </Button>
+          </div>
+          <a href={`https://wa.me/?text=${message}`} target="_blank" rel="noreferrer" className="block">
+            <Button variant="secondary" className="w-full" tabIndex={-1}><MessageCircle className="size-4 text-emerald-600" /> Enviar para {firstName} pelo WhatsApp</Button>
+          </a>
+          <p className="text-xs text-slate-500">Válido até {until}. Ao criar a nova senha, o link deixa de funcionar.</p>
+        </div>
+      )}
     </Modal>
   )
 }

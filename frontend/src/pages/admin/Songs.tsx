@@ -1,10 +1,10 @@
 import { ExternalLink, Mic, Music4, Pencil, Plus, Search, Trash2 } from 'lucide-react'
-import { AnimatePresence, motion } from 'motion/react'
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
 import { api, ApiError, errorMessage } from '../../api/client'
 import type { Musician, Song } from '../../api/types'
-import { SingerKeyChip } from '../../components/KeyPicker'
+import { KeyPicker, SingerKeyChip } from '../../components/KeyPicker'
+import { Popover } from '../../components/Popover'
 import { Button, Card, EmptyState, ErrorState, Field, Input, Modal, PageHeader, Spinner, Textarea } from '../../components/ui'
 import { isUrl, linkLabel } from '../../lib/format'
 import { useApi } from '../../lib/useApi'
@@ -122,12 +122,16 @@ export function SongForm({ song, onClose, onSaved }: { song: Song | null; onClos
         <Field label="Nome da música" htmlFor="s-title" error={errors.title}>
           <Input id="s-title" value={form.title} onChange={set('title')} invalid={!!errors.title} autoFocus />
         </Field>
-        <div className="grid gap-4 sm:grid-cols-[1fr_120px]">
+        <div className="grid gap-4 sm:grid-cols-[1fr_180px]">
           <Field label="Artista ou banda (opcional)" htmlFor="s-artist">
             <Input id="s-artist" value={form.artist} onChange={set('artist')} />
           </Field>
           <Field label="Tom original" htmlFor="s-key">
-            <Input id="s-key" value={form.originalKey} onChange={set('originalKey')} maxLength={10} placeholder="Ex.: G" />
+            {/* Seleção entre os tons existentes (12 notas, maior ou menor): não aceita texto livre. */}
+            <div id="s-key" className="flex h-11 items-center gap-2 rounded-xl bg-white px-3 ring-1 ring-slate-200 ring-inset">
+              <KeyPicker value={form.originalKey} onChange={(k) => setForm({ ...form, originalKey: k ?? '' })} label="Tom original" />
+              <span className="text-xs text-slate-400">{form.originalKey ? 'Clique para trocar' : 'Escolher'}</span>
+            </div>
           </Field>
         </div>
         <Field label="Link (YouTube, Spotify...)" htmlFor="s-link" error={errors.link}>
@@ -145,6 +149,7 @@ export function SongForm({ song, onClose, onSaved }: { song: Song | null; onClos
 /** Tom de cada cantor nesta música: vale para qualquer culto. */
 function SingerKeys({ song, singers, onChanged }: { song: Song; singers: Musician[]; onChanged: () => void }) {
   const [adding, setAdding] = useState(false)
+  const addButton = useRef<HTMLButtonElement>(null)
   const [pending, setPending] = useState<Musician | null>(null)
   const without = singers.filter((m) => !song.singerKeys.some((k) => k.userId === m.id))
 
@@ -175,37 +180,35 @@ function SingerKeys({ song, singers, onChanged }: { song: Song; singers: Musicia
         />
       )}
       {without.length > 0 && (
-        <span className="relative">
-          <button type="button" onClick={() => setAdding((v) => !v)} className="inline-flex h-9 items-center gap-1 rounded-full border border-dashed border-slate-300 px-3 text-xs font-semibold text-slate-500 hover:border-navy-500 hover:text-navy-900">
+        <>
+          <button
+            ref={addButton}
+            type="button"
+            onClick={() => setAdding((v) => !v)}
+            aria-haspopup="menu"
+            aria-expanded={adding}
+            className="inline-flex h-9 items-center gap-1 rounded-full border border-dashed border-slate-300 px-3 text-xs font-semibold text-slate-500 hover:border-navy-500 hover:text-navy-900"
+          >
             <Plus className="size-3.5" /> Tom de cantor
           </button>
-          <AnimatePresence>
-            {adding && (
-              <motion.div
-                initial={{ opacity: 0, y: -4 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -4 }}
-                transition={{ duration: 0.15 }}
-                className="absolute top-full left-0 z-30 mt-1.5 max-h-60 w-52 overflow-y-auto rounded-xl bg-white p-1.5 shadow-(--shadow-pop)"
-                onMouseLeave={() => setAdding(false)}
+          <Popover anchor={addButton} open={adding} onClose={() => setAdding(false)} width={220}>
+            <p className="px-2.5 pt-1 pb-1.5 text-[11px] font-bold tracking-wider text-slate-400 uppercase">Escolha o cantor</p>
+            {without.map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setPending(m)
+                  setAdding(false)
+                }}
+                className="block w-full rounded-lg px-2.5 py-2 text-left text-sm text-slate-700 hover:bg-navy-50 hover:text-navy-900 focus:bg-navy-50 focus:outline-none"
               >
-                {without.map((m) => (
-                  <button
-                    key={m.id}
-                    type="button"
-                    onClick={() => {
-                      setPending(m)
-                      setAdding(false)
-                    }}
-                    className="block w-full rounded-lg px-2.5 py-1.5 text-left text-sm text-slate-700 hover:bg-navy-50 hover:text-navy-900"
-                  >
-                    {m.fullName}
-                  </button>
-                ))}
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </span>
+                {m.fullName}
+              </button>
+            ))}
+          </Popover>
+        </>
       )}
     </div>
   )

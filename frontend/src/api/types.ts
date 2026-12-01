@@ -138,6 +138,7 @@ export interface Assignment {
   functionName: string
   vocal: boolean
   userActive: boolean
+  participation: Participation
   availability: AvailabilityStatus
 }
 
@@ -187,10 +188,14 @@ export interface SingerKey {
   key: string
 }
 
+/** CONFIRMED: marcou disponibilidade ou confirmou; PENDING: precisa confirmar; DECLINED: recusou. */
+export type Participation = 'CONFIRMED' | 'PENDING' | 'DECLINED'
+
 export interface TeamMember {
   userId: number
   fullName: string
   functions: { name: string; vocal: boolean }[]
+  participation: Participation
 }
 
 export interface ServiceDetail {
@@ -198,6 +203,7 @@ export interface ServiceDetail {
   team: TeamMember[]
   repertoire: RepertoireItem[]
   myFunctions: string[]
+  myParticipation: Participation | null
 }
 
 export interface MyScaleEntry {
@@ -205,6 +211,7 @@ export interface MyScaleEntry {
   myFunctions: string[]
   teamSize: number
   songCount: number
+  participation: Participation
 }
 
 export interface OpenMonthStatus {
@@ -226,6 +233,7 @@ export interface AdminDashboard {
 export interface MusicianDashboard {
   nextScale: MyScaleEntry | null
   publishedScales: MyScaleEntry[]
+  pendingConfirmations: MyScaleEntry[]
   openMonths: OpenMonthStatus[]
   notices: { level: 'info' | 'warning'; message: string }[]
 }

@@ -16,8 +16,8 @@ public final class RepertoireDtos {
     }
 
     /**
-     * key: tom da música no culto. Com um cantor (ou todos no mesmo tom), é o tom dele; com cantores
-     * em tons diferentes, é nulo (veja cada cantor); sem cantor, o tom geral ou o original.
+     * key: o tom da música no culto = o tom do cantor escolhido nesta música (banco de músicas).
+     * Sem cantor ou sem tom cadastrado: o tom definido no culto ou o original.
      */
     public record RepertoireItem(Long id, int position, Long songId, String title, String artist, String originalKey,
             String key, String link, String notes, List<VocalistRef> vocalists) {
@@ -33,7 +33,7 @@ public final class RepertoireDtos {
             @Size(max = 10, message = "Tom muito longo.") String key,
             @Size(max = 500, message = "Link muito longo.") String link,
             @Size(max = 500, message = "Observações muito longas.") String notes,
-            @Size(max = 10, message = "Cantores demais nesta música.")
+            @Size(max = 1, message = "Escolha apenas um cantor por música.")
             List<@NotNull(message = "Cantor inválido.") @Valid VocalistRequest> vocalists) {
     }
 

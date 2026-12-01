@@ -33,14 +33,19 @@ public class ScaleService {
     private final AvailabilityService availabilityService;
     private final InstrumentService instrumentService;
     private final UserRepository users;
+    private final br.com.escalalouvor.user.MusicianProfileRepository profiles;
+    private final ParticipationResolver participationResolver;
 
     public ScaleService(ScaleAssignmentRepository assignments, ScheduleService scheduleService,
-            AvailabilityService availabilityService, InstrumentService instrumentService, UserRepository users) {
+            AvailabilityService availabilityService, InstrumentService instrumentService, UserRepository users,
+            br.com.escalalouvor.user.MusicianProfileRepository profiles, ParticipationResolver participationResolver) {
         this.assignments = assignments;
         this.scheduleService = scheduleService;
         this.availabilityService = availabilityService;
         this.instrumentService = instrumentService;
         this.users = users;
+        this.profiles = profiles;
+        this.participationResolver = participationResolver;
     }
 
     @Transactional(readOnly = true)
@@ -49,10 +54,13 @@ public class ScaleService {
         List<MusicianAvailability> candidates = availabilityService.musicianStatuses(serviceId);
         Map<Long, AvailabilityStatus> statuses = candidates.stream()
                 .collect(Collectors.toMap(MusicianAvailability::id, MusicianAvailability::status));
-        List<AssignmentResponse> current = assignments.findByService(serviceId).stream()
+        List<ScaleAssignment> rows = assignments.findByService(serviceId);
+        Map<Long, Participation> participation = participationResolver.resolve(serviceId, rows);
+        List<AssignmentResponse> current = rows.stream()
                 .map(a -> new AssignmentResponse(a.getId(), a.getUser().getId(), a.getUser().getFullName(),
                         a.getInstrument().getId(), functionName(a), a.isVocal(), a.getUser().isActive(),
-                        statuses.getOrDefault(a.getUser().getId(), AvailabilityStatus.PENDING)))
+                        statuses.getOrDefault(a.getUser().getId(), AvailabilityStatus.PENDING),
+                        participation.get(a.getUser().getId())))
                 .toList();
         return new ScaleResponse(scheduleService.toResponse(service), current, candidates);
     }
@@ -79,14 +87,24 @@ public class ScaleService {
 
         List<ScaleAssignment> current = assignments.findByService(serviceId);
         Set<Long> currentUsers = current.stream().map(a -> a.getUser().getId()).collect(Collectors.toSet());
+        // Quem recusou continua como recusado enquanto permanecer na escala.
+        Set<Long> declinedUsers = current.stream().filter(ScaleAssignment::isDeclined)
+                .map(a -> a.getUser().getId()).collect(Collectors.toSet());
         Set<String> currentPairs = current.stream()
                 .map(a -> a.getUser().getId() + ":" + a.getInstrument().getId()).collect(Collectors.toSet());
         Map<Long, User> musicians = loadMusicians(requested, currentUsers);
         Map<Long, Instrument> instrumentCache = new HashMap<>();
         for (AssignmentRequest r : requested) {
             Instrument instrument = instrumentCache.computeIfAbsent(r.instrumentId(), instrumentService::get);
-            if (!instrument.isActive() && !currentPairs.contains(r.userId() + ":" + r.instrumentId())) {
+            boolean alreadySaved = currentPairs.contains(r.userId() + ":" + r.instrumentId());
+            if (!instrument.isActive() && !alreadySaved) {
                 throw ApiException.badRequest("O instrumento " + instrument.getName() + " está desativado.");
+            }
+            // Só pode exercer a função quem tem essa habilidade no cadastro.
+            boolean hasSkill = profiles.findByUserId(r.userId()).map(p -> p.plays(r.instrumentId())).orElse(false);
+            if (!hasSkill && !alreadySaved) {
+                throw ApiException.badRequest(musicians.get(r.userId()).getFullName() + " não tem "
+                        + instrument.getName() + " nas habilidades do cadastro.");
             }
         }
         Set<Long> withInstrument = new HashSet<>();
@@ -102,7 +120,9 @@ public class ScaleService {
         int position = 0;
         for (AssignmentRequest r : requested) {
             Instrument instrument = instrumentCache.get(r.instrumentId());
-            assignments.save(new ScaleAssignment(managed, musicians.get(r.userId()), instrument, position++));
+            ScaleAssignment row = new ScaleAssignment(managed, musicians.get(r.userId()), instrument, position++);
+            row.setDeclined(declinedUsers.contains(r.userId()));
+            assignments.save(row);
         }
         if (status == ScaleStatus.PUBLISHED) {
             managed.publish();

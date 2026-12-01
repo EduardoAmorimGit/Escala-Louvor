@@ -15,6 +15,9 @@ import org.springframework.stereotype.Service;
 @Service
 public class TokenService {
 
+    /** Código secreto da conta no token (confere com users.security_stamp). */
+    public static final String STAMP_CLAIM = "stamp";
+
     private final JwtEncoder encoder;
     private final JwtProperties properties;
 
@@ -32,6 +35,7 @@ public class TokenService {
                 .expiresAt(expiresAt)
                 .subject(user.getId().toString())
                 .claim("name", user.getFullName())
+                .claim(STAMP_CLAIM, user.getSecurityStamp())
                 .claim(JwtConfig.ROLES_CLAIM, List.of(user.getRole().name()))
                 .build();
         JwsHeader header = JwsHeader.with(MacAlgorithm.HS256).build();

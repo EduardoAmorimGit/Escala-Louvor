@@ -117,6 +117,30 @@ class SecurityIT extends IntegrationTest {
     }
 
     @Test
+    void tokenDeOutraContaComMesmoIdERecusado() throws Exception {
+        // Simula o banco zerado: o id passa a ser de outra pessoa, com outro código secreto.
+        User musician = musician("Id Reaproveitado", false, List.of());
+        String oldToken = bearer(musician);
+        User current = users.findById(musician.getId()).orElseThrow();
+        current.rotateSecurityStamp();
+        users.saveAndFlush(current);
+        mvc.perform(get("/api/me/profile").header("Authorization", oldToken)).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/me/profile").header("Authorization", bearer(current))).andExpect(status().isOk());
+    }
+
+    @Test
+    void trocarSenhaDesconectaLoginAntigo() throws Exception {
+        User musician = musician("Troca Senha", false, List.of());
+        String oldToken = bearer(musician);
+        musicianService.changeOwnPassword(musician.getId(),
+                new br.com.escalalouvor.user.MusicianDtos.PasswordChangeRequest("senha123", "senhaNova9"));
+        mvc.perform(get("/api/me/profile").header("Authorization", oldToken)).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"%s\",\"password\":\"senhaNova9\"}".formatted(musician.getEmail())))
+                .andExpect(status().isOk());
+    }
+
+    @Test
     void corpoVazioNaoDesativaMusico() throws Exception {
         User musician = musician("Corpo Vazio", false, List.of());
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
