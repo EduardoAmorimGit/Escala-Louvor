@@ -48,7 +48,7 @@ export function RepertoireEditor({ serviceId, scaleVersion, onSaved, onDirtyChan
           key: prev[i]?.songId === r.songId ? prev[i].key : rowKey(),
           songId: r.songId,
           // Campos vazios = usa o tom e o link cadastrados na música.
-          // Tom único da música no culto (solo: tom do cantor; dueto: tom do dueto).
+          // Tom da música no culto = tom do cantor escolhido.
           songKey: r.key ?? '',
           link: r.link && r.link !== song?.link ? r.link : '',
           notes: r.notes ?? '',
@@ -173,21 +173,23 @@ export function RepertoireEditor({ serviceId, scaleVersion, onSaved, onDirtyChan
                       <div>
                         <p className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-slate-500"><Mic className="size-3.5" /> Quem canta</p>
                         <div className="flex flex-wrap items-center gap-1.5">
-                          {/* Só quem foi escolhido para esta música; o tom é um só para a música. */}
-                          {r.singers.map((sg) => {
+                          {/* Um cantor por música; o tom da música é o tom desse cantor. */}
+                          {r.singers.slice(0, 1).map((sg) => {
                             const name = singerNames.get(sg.userId) ?? 'Cantor'
-                            const remaining = r.singers.filter((x) => x.userId !== sg.userId)
                             return (
                               <span key={sg.userId} className="inline-flex h-9 items-center gap-2 rounded-full bg-navy-900 py-1 pr-1 pl-1 text-sm font-semibold text-white">
                                 <span className="grid size-7 place-items-center rounded-full bg-white/15 text-xs font-bold">{name.slice(0, 1)}</span>
                                 {shortName(name)}
+                                <KeyPicker
+                                  value={r.songKey}
+                                  onChange={(k) => update(r.key, { songKey: k ?? '' })}
+                                  label={`Tom de ${name} em ${song?.title ?? 'música'}`}
+                                  defaultOpen={openPicker === r.key}
+                                  onClose={() => setOpenPicker(null)}
+                                />
                                 <button
                                   type="button"
-                                  onClick={() => {
-                                    // Voltando a solo, o tom passa a ser o do cantor que ficou (se houver no banco).
-                                    const soloKey = remaining.length === 1 ? rememberedKeys.get(`${r.songId}:${remaining[0].userId}`) : undefined
-                                    update(r.key, { singers: remaining, ...(soloKey ? { songKey: soloKey } : {}) })
-                                  }}
+                                  onClick={() => update(r.key, { singers: [], songKey: '' })}
                                   className="grid size-6 place-items-center rounded-full text-white/60 hover:bg-white/15 hover:text-white"
                                   aria-label={`Tirar ${name} desta música`}
                                 >
@@ -200,29 +202,16 @@ export function RepertoireEditor({ serviceId, scaleVersion, onSaved, onDirtyChan
                             <span className="text-sm text-slate-400">Nenhum músico ativo tem Vocal nas habilidades.</span>
                           ) : (
                             <AddSingerButton
+                              label={r.singers.length ? 'Trocar' : 'Escolher cantor'}
                               options={vocalOptions.filter((v) => !r.singers.some((x) => x.userId === v.id))}
                               scaled={scaledVocal}
                               onPick={(v) => {
-                                const singers = [...r.singers, { userId: v.id, key: '' }]
-                                // Solo: o tom vem do banco de músicas. Dueto: mantém o tom atual da música.
-                                const soloKey = singers.length === 1 ? rememberedKeys.get(`${r.songId}:${v.id}`) : undefined
-                                const songKey = soloKey ?? r.songKey
-                                update(r.key, { singers, songKey })
+                                // O tom da música passa a ser o tom deste cantor (banco de músicas).
+                                const songKey = rememberedKeys.get(`${r.songId}:${v.id}`) ?? ''
+                                update(r.key, { singers: [{ userId: v.id, key: '' }], songKey })
                                 if (!songKey) setOpenPicker(r.key)
                               }}
                             />
-                          )}
-                          {r.singers.length > 0 && (
-                            <span className="ml-1 inline-flex items-center gap-1.5 rounded-full bg-gold-50 py-1 pr-1.5 pl-3 text-sm font-semibold text-navy-900 ring-1 ring-gold-100">
-                              {r.singers.length > 1 ? 'Tom do dueto' : 'Tom'}
-                              <KeyPicker
-                                value={r.songKey}
-                                onChange={(k) => update(r.key, { songKey: k ?? '' })}
-                                label={`Tom de ${song?.title ?? 'música'}`}
-                                defaultOpen={openPicker === r.key}
-                                onClose={() => setOpenPicker(null)}
-                              />
-                            </span>
                           )}
                         </div>
                       </div>
@@ -264,8 +253,8 @@ export function RepertoireEditor({ serviceId, scaleVersion, onSaved, onDirtyChan
   )
 }
 
-/** Botão "+ Cantor": lista os vocais ainda não escolhidos para a música (escalados no vocal primeiro). */
-function AddSingerButton({ options, scaled, onPick }: { options: Musician[]; scaled: Set<number>; onPick: (m: Musician) => void }) {
+/** Escolher ou trocar o cantor da música: lista os vocais (escalados no vocal primeiro). */
+function AddSingerButton({ options, scaled, onPick, label }: { options: Musician[]; scaled: Set<number>; onPick: (m: Musician) => void; label: string }) {
   const [open, setOpen] = useState(false)
   const button = useRef<HTMLButtonElement>(null)
   if (options.length === 0) return null
@@ -279,7 +268,7 @@ function AddSingerButton({ options, scaled, onPick }: { options: Musician[]; sca
         aria-expanded={open}
         className="inline-flex h-9 items-center gap-1 rounded-full border border-dashed border-slate-300 px-3 text-sm font-semibold text-slate-500 transition-colors hover:border-navy-500 hover:text-navy-900"
       >
-        <Plus className="size-4" /> Cantor
+        <Plus className="size-4" /> {label}
       </button>
       <Popover anchor={button} open={open} onClose={() => setOpen(false)} width={240}>
         <p className="px-2.5 pt-1 pb-1.5 text-[11px] font-bold tracking-wider text-slate-400 uppercase">Quem vai cantar?</p>

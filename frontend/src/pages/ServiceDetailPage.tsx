@@ -89,12 +89,12 @@ export default function ServiceDetailPage({ admin }: { admin?: boolean }) {
                             </span>
                           ))}
                           {r.vocalists.length > 0 && (
-                            // Um tom só por música. Em solo, o próprio cantor pode alterar.
-                            r.vocalists.length === 1 && !admin && r.vocalists[0].id === user?.id ? (
+                            // Um cantor por música; o próprio cantor pode alterar o tom dele.
+                            !admin && r.vocalists[0].id === user?.id ? (
                               <MyKey serviceId={data.service.id} item={r} onSaved={setData} />
                             ) : (
                               <span className="inline-flex items-center gap-1.5 rounded-full bg-gold-50 py-1 pr-1.5 pl-3 text-sm font-semibold text-navy-900 ring-1 ring-gold-100">
-                                {r.vocalists.length > 1 ? 'Tom do dueto' : 'Tom'} <KeyBadge value={r.key} />
+                                Tom <KeyBadge value={r.key} />
                               </span>
                             )
                           )}
@@ -118,7 +118,7 @@ export default function ServiceDetailPage({ admin }: { admin?: boolean }) {
   )
 }
 
-/** O cantor (solo) altera o tom da música; vale para esta música em qualquer culto. */
+/** O cantor altera o tom em que faz a música; vale para esta música em qualquer culto. */
 function MyKey({ serviceId, item, onSaved }: { serviceId: number; item: RepertoireItem; onSaved: (d: ServiceDetail) => void }) {
   const save = async (key: string | null) => {
     if (!key) return toast.error('Escolha um tom.')

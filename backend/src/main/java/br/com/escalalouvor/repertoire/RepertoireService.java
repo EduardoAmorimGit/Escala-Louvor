@@ -110,6 +110,9 @@ public class RepertoireService {
             if (!songMap.containsKey(item.songId())) {
                 throw ApiException.badRequest("Uma das músicas selecionadas não existe mais no banco de músicas.");
             }
+            if (vocalistsOf(item).size() > 1) {
+                throw ApiException.badRequest("Escolha apenas um cantor por música.");
+            }
             Set<Long> seen = new HashSet<>();
             for (VocalistRequest v : vocalistsOf(item)) {
                 if (!vocalists.containsKey(v.userId())) {
@@ -135,8 +138,8 @@ public class RepertoireService {
             entry.setLink(blankToNull(item.link()));
             entry.setNotes(blankToNull(item.notes()));
             List<VocalistRequest> singers = vocalistsOf(item);
-            // Um tom por música no culto. Solo: é o tom do cantor (banco de músicas) e atualiza o banco.
-            // Dueto: tom próprio da música neste culto, sem mexer no tom individual de cada cantor.
+            // Um cantor por música: o tom da música é o tom desse cantor no banco de músicas.
+            // Um tom informado aqui vira o tom do cantor nesta música.
             String key = blankToNull(item.key());
             if (singers.size() == 1) {
                 VocalistRequest solo = singers.get(0);
@@ -171,9 +174,6 @@ public class RepertoireService {
                 .filter(v -> v.getUser().getId().equals(userId))
                 .findFirst()
                 .orElseThrow(() -> ApiException.forbidden("Você só pode alterar o tom das músicas que você canta."));
-        if (entry.getVocalists().size() > 1) {
-            throw ApiException.forbidden("Em dueto, o tom da música é definido pelo líder de louvor.");
-        }
         String clean = key.trim();
         mine.setSongKey(clean);
         entry.setSongKey(clean);

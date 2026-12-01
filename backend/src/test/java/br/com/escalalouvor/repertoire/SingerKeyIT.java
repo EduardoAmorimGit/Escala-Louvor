@@ -55,7 +55,7 @@ class SingerKeyIT extends IntegrationTest {
     }
 
     @Test
-    void soloUsaOTomDoCantorEDuetoTemUmTomSo() {
+    void tomDaMusicaEOTomDoCantorEscolhido() {
         List<ServiceResponse> services = scheduleService.generate(2033, 5).month().services();
         Song song = song("Música do Tom " + unique("s"));
         User maria = musician("Maria Tom", true, List.of());
@@ -66,15 +66,11 @@ class SingerKeyIT extends IntegrationTest {
                 song.getId(), "A", null, null, List.of(new VocalistRequest(maria.getId(), null))))).get(0);
         assertThat(solo.key()).isEqualTo("A");
 
-        // Dueto: um tom só para a música, sem mudar o tom individual da Maria.
-        RepertoireItem duet = repertoireService.save(services.get(1).id(), List.of(new RepertoireItemRequest(
+        // Só um cantor por música.
+        assertThatThrownBy(() -> repertoireService.save(services.get(1).id(), List.of(new RepertoireItemRequest(
                 song.getId(), "E", null, null,
-                List.of(new VocalistRequest(maria.getId(), null), new VocalistRequest(ana.getId(), null))))).get(0);
-        assertThat(duet.key()).isEqualTo("E");
-        assertThat(duet.vocalists()).extracting(RepertoireDtos.VocalistRef::key).containsOnly("E");
-        assertThat(repertoireService.singerKeys())
-                .filteredOn(k -> k.songId().equals(song.getId()))
-                .extracting(RepertoireDtos.SingerKey::key).containsExactly("A");
+                List.of(new VocalistRequest(maria.getId(), null), new VocalistRequest(ana.getId(), null))))))
+                .isInstanceOf(Exception.class);
 
         // De volta ao solo, sem informar o tom: usa o tom guardado da Maria.
         RepertoireItem again = repertoireService.save(services.get(2).id(), List.of(new RepertoireItemRequest(
@@ -110,17 +106,6 @@ class SingerKeyIT extends IntegrationTest {
         assertThat(repertoireService.singerKeys())
                 .filteredOn(k -> k.songId().equals(song.getId()) && k.userId().equals(maria.getId()))
                 .extracting(RepertoireDtos.SingerKey::key).containsExactly("Bb");
-
-        // Em dueto, nenhum cantor altera o tom: só o líder.
-        Song other = song("Dueto " + unique("s"));
-        RepertoireItem duet = repertoireService.save(service.id(), List.of(
-                new RepertoireItemRequest(song.getId(), null, null, null, List.of(new VocalistRequest(maria.getId(), null))),
-                new RepertoireItemRequest(other.getId(), "D", null, null,
-                        List.of(new VocalistRequest(maria.getId(), null), new VocalistRequest(joao.getId(), null))))).get(1);
-        mvc.perform(put("/api/me/services/" + service.id() + "/repertoire/" + duet.id() + "/key")
-                        .header("Authorization", "Bearer " + tokenService.issue(maria).value())
-                        .contentType(MediaType.APPLICATION_JSON).content(body))
-                .andExpect(status().isForbidden());
 
     }
 
