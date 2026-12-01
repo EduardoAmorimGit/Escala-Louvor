@@ -55,27 +55,31 @@ class SingerKeyIT extends IntegrationTest {
     }
 
     @Test
-    void tomDoCantorFicaGravadoEVoltaNaProximaVez() {
+    void soloUsaOTomDoCantorEDuetoTemUmTomSo() {
         List<ServiceResponse> services = scheduleService.generate(2033, 5).month().services();
         Song song = song("Música do Tom " + unique("s"));
         User maria = musician("Maria Tom", true, List.of());
         User ana = musician("Ana Tom", true, List.of());
 
-        List<RepertoireItem> first = repertoireService.save(services.get(0).id(), List.of(new RepertoireItemRequest(
-                song.getId(), null, null, null,
-                List.of(new VocalistRequest(maria.getId(), "A"), new VocalistRequest(ana.getId(), "D")))));
-        assertThat(first.get(0).vocalists()).extracting(RepertoireDtos.VocalistRef::key).containsExactlyInAnyOrder("A", "D");
-        assertThat(first.get(0).key()).isNull();
+        // Solo: o tom informado vira o tom da Maria nesta música.
+        RepertoireItem solo = repertoireService.save(services.get(0).id(), List.of(new RepertoireItemRequest(
+                song.getId(), "A", null, null, List.of(new VocalistRequest(maria.getId(), null))))).get(0);
+        assertThat(solo.key()).isEqualTo("A");
 
-        // Em outro culto, sem informar o tom, cada cantora volta com o último tom dela.
-        List<RepertoireItem> second = repertoireService.save(services.get(1).id(), List.of(new RepertoireItemRequest(
-                song.getId(), null, null, null, List.of(new VocalistRequest(maria.getId(), null)))));
-        assertThat(second.get(0).vocalists().get(0).key()).isEqualTo("A");
-        assertThat(second.get(0).key()).isEqualTo("A");
-
+        // Dueto: um tom só para a música, sem mudar o tom individual da Maria.
+        RepertoireItem duet = repertoireService.save(services.get(1).id(), List.of(new RepertoireItemRequest(
+                song.getId(), "E", null, null,
+                List.of(new VocalistRequest(maria.getId(), null), new VocalistRequest(ana.getId(), null))))).get(0);
+        assertThat(duet.key()).isEqualTo("E");
+        assertThat(duet.vocalists()).extracting(RepertoireDtos.VocalistRef::key).containsOnly("E");
         assertThat(repertoireService.singerKeys())
                 .filteredOn(k -> k.songId().equals(song.getId()))
-                .extracting(RepertoireDtos.SingerKey::key).containsExactlyInAnyOrder("A", "D");
+                .extracting(RepertoireDtos.SingerKey::key).containsExactly("A");
+
+        // De volta ao solo, sem informar o tom: usa o tom guardado da Maria.
+        RepertoireItem again = repertoireService.save(services.get(2).id(), List.of(new RepertoireItemRequest(
+                song.getId(), null, null, null, List.of(new VocalistRequest(maria.getId(), null))))).get(0);
+        assertThat(again.key()).isEqualTo("A");
     }
 
     @Test
@@ -86,15 +90,15 @@ class SingerKeyIT extends IntegrationTest {
         User joao = musician("João Escalado", true, List.of());
         scaleService.save(service.id(), List.of(new AssignmentRequest(maria.getId(), vocal()),
                 new AssignmentRequest(joao.getId(), vocal())), ScaleStatus.PUBLISHED);
-        RepertoireItem item = repertoireService.save(service.id(), List.of(new RepertoireItemRequest(song.getId(), null,
-                null, null, List.of(new VocalistRequest(maria.getId(), "C"))))).get(0);
+        RepertoireItem item = repertoireService.save(service.id(), List.of(new RepertoireItemRequest(song.getId(), "C",
+                null, null, List.of(new VocalistRequest(maria.getId(), null))))).get(0);
 
         String body = "{\"key\":\"Bb\"}";
         mvc.perform(put("/api/me/services/" + service.id() + "/repertoire/" + item.id() + "/key")
                         .header("Authorization", "Bearer " + tokenService.issue(maria).value())
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.repertoire[0].vocalists[0].key").value("Bb"));
+                .andExpect(jsonPath("$.repertoire[0].key").value("Bb"));
 
         // João está escalado, mas não canta esta música: não pode mudar o tom.
         mvc.perform(put("/api/me/services/" + service.id() + "/repertoire/" + item.id() + "/key")
@@ -106,6 +110,18 @@ class SingerKeyIT extends IntegrationTest {
         assertThat(repertoireService.singerKeys())
                 .filteredOn(k -> k.songId().equals(song.getId()) && k.userId().equals(maria.getId()))
                 .extracting(RepertoireDtos.SingerKey::key).containsExactly("Bb");
+
+        // Em dueto, nenhum cantor altera o tom: só o líder.
+        Song other = song("Dueto " + unique("s"));
+        RepertoireItem duet = repertoireService.save(service.id(), List.of(
+                new RepertoireItemRequest(song.getId(), null, null, null, List.of(new VocalistRequest(maria.getId(), null))),
+                new RepertoireItemRequest(other.getId(), "D", null, null,
+                        List.of(new VocalistRequest(maria.getId(), null), new VocalistRequest(joao.getId(), null))))).get(1);
+        mvc.perform(put("/api/me/services/" + service.id() + "/repertoire/" + duet.id() + "/key")
+                        .header("Authorization", "Bearer " + tokenService.issue(maria).value())
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isForbidden());
+
     }
 
     @Autowired
@@ -120,11 +136,11 @@ class SingerKeyIT extends IntegrationTest {
 
         RepertoireItem item = repertoireService.save(services.get(0).id(), List.of(new RepertoireItemRequest(
                 song.getId(), null, null, null, List.of(new VocalistRequest(bia.getId(), null))))).get(0);
-        assertThat(item.vocalists().get(0).key()).isEqualTo("E");
+        assertThat(item.key()).isEqualTo("E");
 
         // Mudar no banco muda o que aparece no culto já montado.
         songService.setSingerKey(song.getId(), bia.getId(), "F#m");
-        assertThat(repertoireService.list(services.get(0).id()).get(0).vocalists().get(0).key()).isEqualTo("F#m");
+        assertThat(repertoireService.list(services.get(0).id()).get(0).key()).isEqualTo("F#m");
         assertThat(songService.search(song.getTitle()).get(0).singerKeys())
                 .extracting(br.com.escalalouvor.song.SongDtos.SingerKeyRef::key).containsExactly("F#m");
 

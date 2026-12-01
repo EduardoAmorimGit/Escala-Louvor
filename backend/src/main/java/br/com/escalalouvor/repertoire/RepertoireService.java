@@ -19,7 +19,6 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -135,16 +134,26 @@ public class RepertoireService {
             entry.setSongKey(blankToNull(item.key()));
             entry.setLink(blankToNull(item.link()));
             entry.setNotes(blankToNull(item.notes()));
-            for (VocalistRequest v : vocalistsOf(item)) {
-                SingerSongKey.Id id = new SingerSongKey.Id(song.getId(), v.userId());
-                String key = blankToNull(v.key());
+            List<VocalistRequest> singers = vocalistsOf(item);
+            // Um tom por música no culto. Solo: é o tom do cantor (banco de músicas) e atualiza o banco.
+            // Dueto: tom próprio da música neste culto, sem mexer no tom individual de cada cantor.
+            String key = blankToNull(item.key());
+            if (singers.size() == 1) {
+                VocalistRequest solo = singers.get(0);
+                SingerSongKey.Id id = new SingerSongKey.Id(song.getId(), solo.userId());
+                if (key == null) {
+                    key = blankToNull(solo.key());
+                }
                 if (key == null && remembered.containsKey(id)) {
                     key = remembered.get(id).getSongKey();
                 }
-                entry.addVocalist(vocalists.get(v.userId()), key);
                 if (key != null) {
                     remember(remembered, id, key);
                 }
+            }
+            entry.setSongKey(key);
+            for (VocalistRequest v : singers) {
+                entry.addVocalist(vocalists.get(v.userId()), key);
             }
             serviceSongs.save(entry);
         }
@@ -162,8 +171,12 @@ public class RepertoireService {
                 .filter(v -> v.getUser().getId().equals(userId))
                 .findFirst()
                 .orElseThrow(() -> ApiException.forbidden("Você só pode alterar o tom das músicas que você canta."));
+        if (entry.getVocalists().size() > 1) {
+            throw ApiException.forbidden("Em dueto, o tom da música é definido pelo líder de louvor.");
+        }
         String clean = key.trim();
         mine.setSongKey(clean);
+        entry.setSongKey(clean);
         SingerSongKey.Id id = new SingerSongKey.Id(entry.getSong().getId(), userId);
         Map<SingerSongKey.Id, SingerSongKey> known = new HashMap<>();
         singerKeys.findById(id).ifPresent(k -> known.put(id, k));
@@ -185,21 +198,25 @@ public class RepertoireService {
 
     static RepertoireItem toItem(ServiceSong entry, Map<SingerSongKey.Id, String> bank) {
         Song song = entry.getSong();
-        List<VocalistRef> vocalists = entry.getVocalists().stream()
-                .sorted(Comparator.comparing(v -> v.getUser().getFullName()))
-                .map(v -> new VocalistRef(v.getUser().getId(), v.getUser().getFullName(),
-                        bank.getOrDefault(new SingerSongKey.Id(song.getId(), v.getUser().getId()), v.getSongKey())))
-                .toList();
-        Set<String> singerKeys = vocalists.stream().map(VocalistRef::key).filter(Objects::nonNull)
-                .collect(Collectors.toSet());
+        List<ServiceSongVocalist> singers = entry.getVocalists();
+        // Tom da música no culto: solo = tom do cantor no banco; dueto (ou sem cantor) = tom do culto.
         String key;
-        if (singerKeys.size() == 1 && vocalists.stream().allMatch(v -> v.key() != null)) {
-            key = singerKeys.iterator().next();
-        } else if (singerKeys.size() > 1) {
-            key = null;
+        if (singers.size() == 1) {
+            key = bank.get(new SingerSongKey.Id(song.getId(), singers.get(0).getUser().getId()));
+            if (key == null) {
+                key = entry.getSongKey();
+            }
         } else {
-            key = entry.getSongKey() != null ? entry.getSongKey() : song.getOriginalKey();
+            key = entry.getSongKey();
         }
+        if (key == null) {
+            key = song.getOriginalKey();
+        }
+        String songKey = key;
+        List<VocalistRef> vocalists = singers.stream()
+                .sorted(Comparator.comparing(v -> v.getUser().getFullName()))
+                .map(v -> new VocalistRef(v.getUser().getId(), v.getUser().getFullName(), songKey))
+                .toList();
         String link = entry.getLink() != null ? entry.getLink() : song.getLink();
         return new RepertoireItem(entry.getId(), entry.getPosition(), song.getId(), song.getTitle(), song.getArtist(),
                 song.getOriginalKey(), key, link, entry.getNotes(), vocalists);

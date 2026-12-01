@@ -16,8 +16,8 @@ public final class RepertoireDtos {
     }
 
     /**
-     * key: tom da música no culto. Com um cantor (ou todos no mesmo tom), é o tom dele; com cantores
-     * em tons diferentes, é nulo (veja cada cantor); sem cantor, o tom geral ou o original.
+     * key: o tom único da música no culto. Solo: o tom do cantor no banco de músicas. Dueto: o tom
+     * definido para o dueto neste culto. Sem tom definido: o tom original.
      */
     public record RepertoireItem(Long id, int position, Long songId, String title, String artist, String originalKey,
             String key, String link, String notes, List<VocalistRef> vocalists) {
