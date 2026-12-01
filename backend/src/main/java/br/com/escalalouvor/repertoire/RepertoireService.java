@@ -34,14 +34,17 @@ public class RepertoireService {
     private final MusicianProfileRepository profiles;
     private final ScheduleService scheduleService;
     private final SingerSongKeyRepository singerKeys;
+    private final br.com.escalalouvor.availability.AvailabilityRepository availabilities;
 
     public RepertoireService(ServiceSongRepository serviceSongs, SongRepository songs,
-            MusicianProfileRepository profiles, ScheduleService scheduleService, SingerSongKeyRepository singerKeys) {
+            MusicianProfileRepository profiles, ScheduleService scheduleService, SingerSongKeyRepository singerKeys,
+            br.com.escalalouvor.availability.AvailabilityRepository availabilities) {
         this.serviceSongs = serviceSongs;
         this.songs = songs;
         this.profiles = profiles;
         this.scheduleService = scheduleService;
         this.singerKeys = singerKeys;
+        this.availabilities = availabilities;
     }
 
     @Transactional(readOnly = true)
@@ -99,8 +102,14 @@ public class RepertoireService {
         WorshipService service = scheduleService.get(serviceId);
         Map<Long, Song> songMap = songs.findAllById(items.stream().map(RepertoireItemRequest::songId).toList())
                 .stream().collect(Collectors.toMap(Song::getId, Function.identity()));
+        // Pode cantar quem tem Vocal, está ativo e marcou disponibilidade para este culto.
+        Set<Long> availableIds = availabilities.findByService(serviceId).stream()
+                .filter(a -> a.isAvailable())
+                .map(a -> a.getUser().getId())
+                .collect(Collectors.toSet());
         Map<Long, User> vocalists = profiles.findActiveWithDetails().stream()
                 .filter(MusicianProfile::isSingsVocal)
+                .filter(p -> availableIds.contains(p.getUser().getId()))
                 .collect(Collectors.toMap(p -> p.getUser().getId(), MusicianProfile::getUser));
         // Quem já estava como cantor neste culto continua aceito, mesmo se foi desativado depois.
         for (ServiceSong existing : serviceSongs.findByService(serviceId)) {
@@ -117,7 +126,7 @@ public class RepertoireService {
             Set<Long> seen = new HashSet<>();
             for (VocalistRequest v : vocalistsOf(item)) {
                 if (!vocalists.containsKey(v.userId())) {
-                    throw ApiException.badRequest("Selecione apenas músicos ativos que participam do vocal.");
+                    throw ApiException.badRequest("Escolha um cantor que tenha Vocal e marcou disponibilidade para este culto.");
                 }
                 if (!seen.add(v.userId())) {
                     throw ApiException.badRequest("O mesmo cantor foi escolhido duas vezes na mesma música.");

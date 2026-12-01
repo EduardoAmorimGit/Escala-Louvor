@@ -73,9 +73,14 @@ export function RepertoireEditor({ serviceId, scaleVersion, onSaved, onDirtyChan
     vocalists.data?.forEach((v) => names.set(v.id, v.fullName))
     return names
   }, [repertoire.data, vocalists.data])
+  // Só pode cantar quem tem Vocal e marcou disponibilidade para este culto (escalados no vocal primeiro).
+  const availableIds = useMemo(() => new Set(scale.data?.candidates.filter((c) => c.status === 'AVAILABLE').map((c) => c.id) ?? []), [scale.data])
   const vocalOptions = useMemo(
-    () => [...(vocalists.data ?? [])].sort((a, b) => Number(scaledVocal.has(b.id)) - Number(scaledVocal.has(a.id)) || a.fullName.localeCompare(b.fullName)),
-    [vocalists.data, scaledVocal],
+    () =>
+      (vocalists.data ?? [])
+        .filter((v) => availableIds.has(v.id))
+        .sort((a, b) => Number(scaledVocal.has(b.id)) - Number(scaledVocal.has(a.id)) || a.fullName.localeCompare(b.fullName)),
+    [vocalists.data, scaledVocal, availableIds],
   )
 
   if ((repertoire.loading && !repertoire.data) || (songs.loading && !songs.data)) return <div className="p-5"><Spinner rows={3} /></div>
@@ -199,7 +204,7 @@ export function RepertoireEditor({ serviceId, scaleVersion, onSaved, onDirtyChan
                             )
                           })}
                           {vocalOptions.length === 0 ? (
-                            <span className="text-sm text-slate-400">Nenhum músico ativo tem Vocal nas habilidades.</span>
+                            r.singers.length === 0 && <span className="text-sm text-slate-400">Nenhum vocal marcou disponibilidade para este culto.</span>
                           ) : (
                             <AddSingerButton
                               label={r.singers.length ? 'Trocar' : 'Escolher cantor'}

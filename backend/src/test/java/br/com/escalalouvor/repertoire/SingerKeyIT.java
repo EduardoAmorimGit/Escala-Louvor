@@ -60,6 +60,7 @@ class SingerKeyIT extends IntegrationTest {
         Song song = song("Música do Tom " + unique("s"));
         User maria = musician("Maria Tom", true, List.of());
         User ana = musician("Ana Tom", true, List.of());
+        services.subList(0, 3).forEach(sv -> available(sv.id(), maria, ana));
 
         // Solo: o tom informado vira o tom da Maria nesta música.
         RepertoireItem solo = repertoireService.save(services.get(0).id(), List.of(new RepertoireItemRequest(
@@ -84,6 +85,7 @@ class SingerKeyIT extends IntegrationTest {
         Song song = song("Música do Cantor " + unique("s"));
         User maria = musician("Maria Canta", true, List.of());
         User joao = musician("João Escalado", true, List.of());
+        available(service.id(), maria, joao);
         scaleService.save(service.id(), List.of(new AssignmentRequest(maria.getId(), vocal()),
                 new AssignmentRequest(joao.getId(), vocal())), ScaleStatus.PUBLISHED);
         RepertoireItem item = repertoireService.save(service.id(), List.of(new RepertoireItemRequest(song.getId(), "C",
@@ -117,6 +119,7 @@ class SingerKeyIT extends IntegrationTest {
         List<ServiceResponse> services = scheduleService.generate(2033, 8).month().services();
         Song song = song("Música do Banco " + unique("s"));
         User bia = musician("Bia Banco", true, List.of());
+        available(services.get(0).id(), bia);
         songService.setSingerKey(song.getId(), bia.getId(), "E");
 
         RepertoireItem item = repertoireService.save(services.get(0).id(), List.of(new RepertoireItemRequest(
@@ -135,6 +138,22 @@ class SingerKeyIT extends IntegrationTest {
         User semVocal = musician("Sem Vocal", false, List.of());
         assertThatThrownBy(() -> songService.setSingerKey(song.getId(), semVocal.getId(), "C"))
                 .isInstanceOf(ApiException.class);
+    }
+
+    @Test
+    void soPodeCantarQuemMarcouDisponibilidade() {
+        ServiceResponse service = scheduleService.generate(2033, 9).month().services().get(0);
+        Song song = song("Música Disponível " + unique("s"));
+        User disponivel = musician("Disponível", true, List.of());
+        User semResposta = musician("Sem Resposta", true, List.of());
+        available(service.id(), disponivel);
+
+        assertThatThrownBy(() -> repertoireService.save(service.id(), List.of(new RepertoireItemRequest(song.getId(),
+                "C", null, null, List.of(new VocalistRequest(semResposta.getId(), null))))))
+                .isInstanceOf(ApiException.class)
+                .hasMessageContaining("disponibilidade");
+        assertThat(repertoireService.save(service.id(), List.of(new RepertoireItemRequest(song.getId(), "C", null, null,
+                List.of(new VocalistRequest(disponivel.getId(), null))))).get(0).vocalists()).hasSize(1);
     }
 
     @Test
