@@ -157,6 +157,17 @@ class SingerKeyIT extends IntegrationTest {
     }
 
     @Test
+    void mesmaMusicaNaoSeRepeteNoRepertorio() {
+        ServiceResponse service = scheduleService.generate(2033, 10).month().services().get(0);
+        Song song = song("Música Única " + unique("s"));
+        assertThatThrownBy(() -> repertoireService.save(service.id(), List.of(
+                new RepertoireItemRequest(song.getId(), null, null, null, List.of()),
+                new RepertoireItemRequest(song.getId(), null, null, null, List.of()))))
+                .isInstanceOf(ApiException.class)
+                .hasMessageContaining("já está neste repertório");
+    }
+
+    @Test
     void mesmoCantorDuasVezesNaMesmaMusicaERecusado() {
         ServiceResponse service = scheduleService.generate(2033, 7).month().services().get(0);
         Song song = song("Música Duplicada " + unique("s"));

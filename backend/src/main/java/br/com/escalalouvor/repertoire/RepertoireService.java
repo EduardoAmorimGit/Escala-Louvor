@@ -116,7 +116,12 @@ public class RepertoireService {
             existing.getVocalists().forEach(v -> vocalists.putIfAbsent(v.getUser().getId(), v.getUser()));
         }
 
+        Set<Long> songsInRepertoire = new HashSet<>();
         for (RepertoireItemRequest item : items) {
+            if (!songsInRepertoire.add(item.songId())) {
+                String title = songMap.containsKey(item.songId()) ? songMap.get(item.songId()).getTitle() : "Uma música";
+                throw ApiException.badRequest("“" + title + "” já está neste repertório. Cada música entra uma vez por culto.");
+            }
             if (!songMap.containsKey(item.songId())) {
                 throw ApiException.badRequest("Uma das músicas selecionadas não existe mais no banco de músicas.");
             }

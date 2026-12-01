@@ -105,7 +105,11 @@ export function RepertoireEditor({ serviceId, scaleVersion, onSaved, onDirtyChan
   }
   // Sempre soma à lista atual: uma música nova nunca substitui as já escolhidas.
   const addSong = (song: Song) => {
-    setRows((prev) => [...prev, { key: rowKey(), songId: song.id, songKey: '', link: '', notes: '', singers: [] }])
+    if (rows.some((r) => r.songId === song.id)) {
+      toast.error(`“${song.title}” já está neste repertório.`)
+      return
+    }
+    setRows((prev) => (prev.some((r) => r.songId === song.id) ? prev : [...prev, { key: rowKey(), songId: song.id, songKey: '', link: '', notes: '', singers: [] }]))
     setToAdd('')
     setDirty(true)
   }
@@ -145,7 +149,7 @@ export function RepertoireEditor({ serviceId, scaleVersion, onSaved, onDirtyChan
       <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 bg-slate-50/60 px-5 py-3">
         <Select value={toAdd} onChange={(e) => setToAdd(e.target.value)} className="h-10 max-w-xs" aria-label="Música para adicionar">
           <option value="">Escolha uma música do banco</option>
-          {songs.data?.map((s) => <option key={s.id} value={s.id}>{s.title}{s.artist ? ` — ${s.artist}` : ''}</option>)}
+          {songs.data?.filter((s) => !rows.some((r) => r.songId === s.id)).map((s) => <option key={s.id} value={s.id}>{s.title}{s.artist ? ` — ${s.artist}` : ''}</option>)}
         </Select>
         <Button variant="secondary" disabled={!toAdd} onClick={() => { const s = songMap.get(Number(toAdd)); if (s) addSong(s) }}><Plus className="size-4" /> Adicionar</Button>
         <Button variant="ghost" onClick={() => setCreating(true)}>Nova música</Button>
