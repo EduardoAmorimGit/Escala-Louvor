@@ -37,7 +37,13 @@ public class ActiveUserFilter extends OncePerRequestFilter {
         if (authentication != null && authentication.getPrincipal() instanceof Jwt jwt) {
             boolean active;
             try {
-                active = users.findById(Long.valueOf(jwt.getSubject())).map(u -> u.isActive()).orElse(false);
+                // A conta precisa existir, estar ativa e ter o mesmo código secreto do token. Isso
+                // recusa tokens de antes de uma troca de senha e tokens de contas apagadas cujo id
+                // foi reaproveitado por outra pessoa.
+                String stamp = jwt.getClaimAsString(br.com.escalalouvor.auth.TokenService.STAMP_CLAIM);
+                active = stamp != null && users.findById(Long.valueOf(jwt.getSubject()))
+                        .map(u -> u.isActive() && stamp.equals(u.getSecurityStamp()))
+                        .orElse(false);
             } catch (NumberFormatException ex) {
                 active = false;
             }
@@ -48,7 +54,7 @@ public class ActiveUserFilter extends OncePerRequestFilter {
                 response.setCharacterEncoding("UTF-8");
                 response.setHeader(HttpHeaders.WWW_AUTHENTICATE, "Bearer");
                 objectMapper.writeValue(response.getOutputStream(), ApiError.of(HttpStatus.UNAUTHORIZED,
-                        "Sua conta está desativada. Procure o líder de louvor."));
+                        "Sua sessão não é mais válida. Faça login novamente."));
                 return;
             }
         }
