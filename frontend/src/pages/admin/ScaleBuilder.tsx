@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import { api, errorMessage } from '../../api/client'
 import type { AvailabilityStatus, Instrument, MonthData, MusicianAvailability, ScaleData, ScaleStatus } from '../../api/types'
 import { ServiceList } from '../../components/ServiceList'
+import { Popover } from '../../components/Popover'
 import { MonthEmpty, MonthPicker, ScaleBadge } from '../../components/shared'
 import { Badge, Button, Card, CardHeader, EmptyState, ErrorState, Modal, PageHeader, Spinner, Tabs, cx } from '../../components/ui'
 import { serviceTitle, plural } from '../../lib/format'
@@ -300,7 +301,7 @@ function TeamEditor({ serviceId, onSaved, onGoToSongs, onDirtyChange }: { servic
 
 function AddSelect({ options, onPick, label, busyWith }: { options: MusicianAvailability[]; onPick: (id: number) => void; label: string; busyWith: (userId: number) => string | null }) {
   const [open, setOpen] = useState(false)
-  const root = useRef<HTMLDivElement>(null)
+  const button = useRef<HTMLButtonElement>(null)
   const busy = options.filter((o) => busyWith(o.id))
   const free = options.filter((o) => !busyWith(o.id))
   const groups: [AvailabilityStatus, string, string][] = [
@@ -308,23 +309,12 @@ function AddSelect({ options, onPick, label, busyWith }: { options: MusicianAvai
     ['PENDING', 'Não responderam', 'bg-slate-400'],
     ['UNAVAILABLE', 'Indisponíveis', 'bg-red-500'],
   ]
-
   const close = useCallback(() => setOpen(false), [])
-  useEffect(() => {
-    if (!open) return
-    const onDown = (e: MouseEvent) => !root.current?.contains(e.target as Node) && close()
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close()
-    document.addEventListener('mousedown', onDown)
-    document.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('mousedown', onDown)
-      document.removeEventListener('keydown', onKey)
-    }
-  }, [open, close])
 
   return (
-    <div ref={root} className="relative">
+    <>
       <button
+        ref={button}
         type="button"
         aria-label={label}
         aria-haspopup="menu"
@@ -334,51 +324,40 @@ function AddSelect({ options, onPick, label, busyWith }: { options: MusicianAvai
       >
         <Plus className="size-4" /> Adicionar
       </button>
-      <AnimatePresence>
-        {open && (
-          <motion.div
-            role="menu"
-            initial={{ opacity: 0, y: -4, scale: 0.97 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -4, scale: 0.97 }}
-            transition={{ duration: 0.15 }}
-            className="absolute left-0 z-30 mt-1.5 max-h-72 w-64 origin-top-left overflow-y-auto rounded-xl bg-white p-1.5 shadow-(--shadow-pop)"
-          >
-            {free.length === 0 && busy.length === 0 && <p className="px-3 py-2 text-sm text-slate-500">Ninguém com essa habilidade.</p>}
-            {groups.map(([status, title, dot]) => {
-              const list = free.filter((o) => o.status === status)
-              return list.length ? (
-                <div key={status} className="py-1">
-                  <p className="px-2.5 pb-1 text-[11px] font-bold tracking-wider text-slate-400 uppercase">{title}</p>
-                  {list.map((o) => (
-                    <button
-                      key={o.id}
-                      role="menuitem"
-                      type="button"
-                      onClick={() => {
-                        onPick(o.id)
-                        close()
-                      }}
-                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-sm text-slate-700 hover:bg-navy-50 hover:text-navy-900 focus:bg-navy-50 focus:outline-none"
-                    >
-                      <span className={cx('size-2 shrink-0 rounded-full', dot)} />
-                      {o.fullName}
-                    </button>
-                  ))}
-                </div>
-              ) : null
-            })}
-            {busy.length > 0 && (
-              <div className="border-t border-slate-100 py-1">
-                <p className="px-2.5 pt-1 pb-1 text-[11px] font-bold tracking-wider text-slate-400 uppercase">Já em outro instrumento</p>
-                {busy.map((o) => (
-                  <p key={o.id} className="px-2.5 py-1.5 text-sm text-slate-400">{o.fullName} ({busyWith(o.id)})</p>
-                ))}
-              </div>
-            )}
-          </motion.div>
+      <Popover anchor={button} open={open} onClose={close} width={256}>
+        {free.length === 0 && busy.length === 0 && <p className="px-3 py-2 text-sm text-slate-500">Ninguém com essa habilidade.</p>}
+        {groups.map(([status, title, dot]) => {
+          const list = free.filter((o) => o.status === status)
+          return list.length ? (
+            <div key={status} className="py-1">
+              <p className="px-2.5 pb-1 text-[11px] font-bold tracking-wider text-slate-400 uppercase">{title}</p>
+              {list.map((o) => (
+                <button
+                  key={o.id}
+                  role="menuitem"
+                  type="button"
+                  onClick={() => {
+                    onPick(o.id)
+                    close()
+                  }}
+                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-sm text-slate-700 hover:bg-navy-50 hover:text-navy-900 focus:bg-navy-50 focus:outline-none"
+                >
+                  <span className={cx('size-2 shrink-0 rounded-full', dot)} />
+                  {o.fullName}
+                </button>
+              ))}
+            </div>
+          ) : null
+        })}
+        {busy.length > 0 && (
+          <div className="border-t border-slate-100 py-1">
+            <p className="px-2.5 pt-1 pb-1 text-[11px] font-bold tracking-wider text-slate-400 uppercase">Já em outro instrumento</p>
+            {busy.map((o) => (
+              <p key={o.id} className="px-2.5 py-1.5 text-sm text-slate-400">{o.fullName} ({busyWith(o.id)})</p>
+            ))}
+          </div>
         )}
-      </AnimatePresence>
-    </div>
+      </Popover>
+    </>
   )
 }
