@@ -38,8 +38,12 @@ export function RepertoireEditor({ serviceId, scaleVersion, onSaved, onDirtyChan
   const [dirty, setDirty] = useState(false)
   const [openPicker, setOpenPicker] = useState<string | null>(null)
 
+  // Repertório salvo que já foi carregado na lista. A lista só é refeita quando o repertório salvo
+  // muda (abrir o culto, salvar); recarregar o banco de músicas não apaga o que ainda não foi salvo.
+  const synced = useRef<RepertoireItem[] | null>(null)
   useEffect(() => {
-    if (!repertoire.data) return
+    if (!repertoire.data || !songs.data || synced.current === repertoire.data) return
+    synced.current = repertoire.data
     // Reaproveita as chaves das linhas que continuam iguais: após salvar, nada "sai e entra" de novo.
     setRows((prev) =>
       repertoire.data!.map((r, i) => {
@@ -87,18 +91,21 @@ export function RepertoireEditor({ serviceId, scaleVersion, onSaved, onDirtyChan
   if (repertoire.error) return <div className="p-5"><ErrorState message={repertoire.error} onRetry={repertoire.reload} /></div>
 
   const update = (key: string, patch: Partial<Row>) => {
-    setRows(rows.map((r) => (r.key === key ? { ...r, ...patch } : r)))
+    setRows((prev) => prev.map((r) => (r.key === key ? { ...r, ...patch } : r)))
     setDirty(true)
   }
   const move = (index: number, delta: number) => {
-    const next = [...rows]
-    const [row] = next.splice(index, 1)
-    next.splice(index + delta, 0, row)
-    setRows(next)
+    setRows((prev) => {
+      const next = [...prev]
+      const [row] = next.splice(index, 1)
+      next.splice(index + delta, 0, row)
+      return next
+    })
     setDirty(true)
   }
+  // Sempre soma à lista atual: uma música nova nunca substitui as já escolhidas.
   const addSong = (song: Song) => {
-    setRows([...rows, { key: rowKey(), songId: song.id, songKey: '', link: '', notes: '', singers: [] }])
+    setRows((prev) => [...prev, { key: rowKey(), songId: song.id, songKey: '', link: '', notes: '', singers: [] }])
     setToAdd('')
     setDirty(true)
   }
@@ -172,7 +179,7 @@ export function RepertoireEditor({ serviceId, scaleVersion, onSaved, onDirtyChan
                         <div className="flex gap-1">
                           <Button size="sm" variant="ghost" disabled={index === 0} onClick={() => move(index, -1)} aria-label="Subir"><ArrowUp className="size-4" /></Button>
                           <Button size="sm" variant="ghost" disabled={index === rows.length - 1} onClick={() => move(index, 1)} aria-label="Descer"><ArrowDown className="size-4" /></Button>
-                          <Button size="sm" variant="ghost" onClick={() => { setRows(rows.filter((x) => x.key !== r.key)); setDirty(true) }} aria-label="Remover"><Trash2 className="size-4 text-red-600" /></Button>
+                          <Button size="sm" variant="ghost" onClick={() => { setRows((prev) => prev.filter((x) => x.key !== r.key)); setDirty(true) }} aria-label="Remover"><Trash2 className="size-4 text-red-600" /></Button>
                         </div>
                       </div>
                       <div>
