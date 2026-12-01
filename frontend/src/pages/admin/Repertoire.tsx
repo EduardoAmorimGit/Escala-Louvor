@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { api, errorMessage } from '../../api/client'
 import type { Musician, RepertoireItem, ScaleData, SingerKey, Song } from '../../api/types'
-import { SingerKeyChip } from '../../components/KeyPicker'
+import { KeyPicker } from '../../components/KeyPicker'
 import { Popover } from '../../components/Popover'
 import { Button, EmptyState, ErrorState, Input, Select, Spinner } from '../../components/ui'
 import { isUrl, linkLabel } from '../../lib/format'
@@ -48,7 +48,8 @@ export function RepertoireEditor({ serviceId, scaleVersion, onSaved, onDirtyChan
           key: prev[i]?.songId === r.songId ? prev[i].key : rowKey(),
           songId: r.songId,
           // Campos vazios = usa o tom e o link cadastrados na música.
-          songKey: r.key && r.key !== r.originalKey ? r.key : '',
+          // Tom único da música no culto (solo: tom do cantor; dueto: tom do dueto).
+          songKey: r.key ?? '',
           link: r.link && r.link !== song?.link ? r.link : '',
           notes: r.notes ?? '',
           singers: r.vocalists.map((v) => ({ userId: v.id, key: v.key ?? '' })),
@@ -105,10 +106,10 @@ export function RepertoireEditor({ serviceId, scaleVersion, onSaved, onDirtyChan
       const saved = await api.put<RepertoireItem[]>(`/api/admin/services/${serviceId}/repertoire`, {
         items: rows.map((r) => ({
           songId: r.songId,
-          key: null,
+          key: r.songKey || null,
           link: r.link,
           notes: r.notes,
-          vocalists: r.singers.map((s) => ({ userId: s.userId, key: s.key })),
+          vocalists: r.singers.map((s) => ({ userId: s.userId, key: null })),
         })),
       })
       repertoire.setData(saved)
@@ -172,20 +173,24 @@ export function RepertoireEditor({ serviceId, scaleVersion, onSaved, onDirtyChan
                       <div>
                         <p className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-slate-500"><Mic className="size-3.5" /> Quem canta</p>
                         <div className="flex flex-wrap items-center gap-1.5">
-                          {/* Só quem foi escolhido para esta música aparece, com o tom ao lado. */}
+                          {/* Só quem foi escolhido para esta música; o tom é um só para a música. */}
                           {r.singers.map((sg) => {
                             const name = singerNames.get(sg.userId) ?? 'Cantor'
+                            const remaining = r.singers.filter((x) => x.userId !== sg.userId)
                             return (
-                              <span key={sg.userId} className="inline-flex items-center">
-                                <SingerKeyChip
-                                  name={shortName(name)}
-                                  value={sg.key}
-                                  highlight
-                                  defaultOpen={openPicker === `${r.key}:${sg.userId}`}
-                                  onClose={() => setOpenPicker(null)}
-                                  onKeyChange={(k) => update(r.key, { singers: r.singers.map((x) => (x.userId === sg.userId ? { ...x, key: k ?? '' } : x)) })}
-                                />
-                                <button type="button" onClick={() => update(r.key, { singers: r.singers.filter((x) => x.userId !== sg.userId) })} className="-ml-1 grid size-6 place-items-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-red-600" aria-label={`Tirar ${name} desta música`}>
+                              <span key={sg.userId} className="inline-flex h-9 items-center gap-2 rounded-full bg-navy-900 py-1 pr-1 pl-1 text-sm font-semibold text-white">
+                                <span className="grid size-7 place-items-center rounded-full bg-white/15 text-xs font-bold">{name.slice(0, 1)}</span>
+                                {shortName(name)}
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    // Voltando a solo, o tom passa a ser o do cantor que ficou (se houver no banco).
+                                    const soloKey = remaining.length === 1 ? rememberedKeys.get(`${r.songId}:${remaining[0].userId}`) : undefined
+                                    update(r.key, { singers: remaining, ...(soloKey ? { songKey: soloKey } : {}) })
+                                  }}
+                                  className="grid size-6 place-items-center rounded-full text-white/60 hover:bg-white/15 hover:text-white"
+                                  aria-label={`Tirar ${name} desta música`}
+                                >
                                   <X className="size-3.5" />
                                 </button>
                               </span>
@@ -198,12 +203,26 @@ export function RepertoireEditor({ serviceId, scaleVersion, onSaved, onDirtyChan
                               options={vocalOptions.filter((v) => !r.singers.some((x) => x.userId === v.id))}
                               scaled={scaledVocal}
                               onPick={(v) => {
-                                const key = rememberedKeys.get(`${r.songId}:${v.id}`) ?? ''
-                                update(r.key, { singers: [...r.singers, { userId: v.id, key }] })
-                                // Sem tom cadastrado no banco: já abre o seletor de tom.
-                                if (!key) setOpenPicker(`${r.key}:${v.id}`)
+                                const singers = [...r.singers, { userId: v.id, key: '' }]
+                                // Solo: o tom vem do banco de músicas. Dueto: mantém o tom atual da música.
+                                const soloKey = singers.length === 1 ? rememberedKeys.get(`${r.songId}:${v.id}`) : undefined
+                                const songKey = soloKey ?? r.songKey
+                                update(r.key, { singers, songKey })
+                                if (!songKey) setOpenPicker(r.key)
                               }}
                             />
+                          )}
+                          {r.singers.length > 0 && (
+                            <span className="ml-1 inline-flex items-center gap-1.5 rounded-full bg-gold-50 py-1 pr-1.5 pl-3 text-sm font-semibold text-navy-900 ring-1 ring-gold-100">
+                              {r.singers.length > 1 ? 'Tom do dueto' : 'Tom'}
+                              <KeyPicker
+                                value={r.songKey}
+                                onChange={(k) => update(r.key, { songKey: k ?? '' })}
+                                label={`Tom de ${song?.title ?? 'música'}`}
+                                defaultOpen={openPicker === r.key}
+                                onClose={() => setOpenPicker(null)}
+                              />
+                            </span>
                           )}
                         </div>
                       </div>

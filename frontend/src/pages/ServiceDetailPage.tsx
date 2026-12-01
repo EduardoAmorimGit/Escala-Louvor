@@ -2,10 +2,10 @@ import { ArrowLeft, ExternalLink, Mic, Music4, Users } from 'lucide-react'
 import { toast } from 'sonner'
 import { api, errorMessage } from '../api/client'
 import { Link, useParams } from 'react-router-dom'
-import type { RepertoireItem, ServiceDetail, VocalistRef } from '../api/types'
+import type { RepertoireItem, ServiceDetail } from '../api/types'
 import { useAuth } from '../auth/AuthContext'
 import { ActiveBadge, ScaleBadge } from '../components/shared'
-import { SingerKeyChip } from '../components/KeyPicker'
+import { KeyBadge, KeyPicker } from '../components/KeyPicker'
 import { Badge, Card, CardHeader, EmptyState, ErrorState, PageHeader, Spinner } from '../components/ui'
 import { linkLabel, serviceTitle, plural } from '../lib/format'
 import { useApi } from '../lib/useApi'
@@ -82,12 +82,21 @@ export default function ServiceDetailPage({ admin }: { admin?: boolean }) {
                           {r.vocalists.length === 0 && (
                             <span className="flex items-center gap-1.5 text-slate-500"><Mic className="size-4 text-gold-500" /> Vocal não definido</span>
                           )}
-                          {r.vocalists.map((v) =>
-                            !admin && v.id === user?.id ? (
-                              <MyKey key={v.id} serviceId={data.service.id} item={r} me={v} onSaved={setData} />
+                          {r.vocalists.map((v) => (
+                            <span key={v.id} className={`inline-flex h-8 items-center gap-1.5 rounded-full py-1 pr-3 pl-1 text-sm font-semibold ${v.id === user?.id ? 'bg-navy-900 text-white' : 'bg-white text-slate-700 ring-1 ring-slate-200'}`}>
+                              <span className={`grid size-6 place-items-center rounded-full text-xs font-bold ${v.id === user?.id ? 'bg-white/15' : 'bg-navy-50 text-navy-700'}`}>{v.fullName.slice(0, 1)}</span>
+                              {v.id === user?.id ? 'Você' : v.fullName.split(' ')[0]}
+                            </span>
+                          ))}
+                          {r.vocalists.length > 0 && (
+                            // Um tom só por música. Em solo, o próprio cantor pode alterar.
+                            r.vocalists.length === 1 && !admin && r.vocalists[0].id === user?.id ? (
+                              <MyKey serviceId={data.service.id} item={r} onSaved={setData} />
                             ) : (
-                              <SingerKeyChip key={v.id} name={v.fullName.split(' ')[0]} value={v.key} />
-                            ),
+                              <span className="inline-flex items-center gap-1.5 rounded-full bg-gold-50 py-1 pr-1.5 pl-3 text-sm font-semibold text-navy-900 ring-1 ring-gold-100">
+                                {r.vocalists.length > 1 ? 'Tom do dueto' : 'Tom'} <KeyBadge value={r.key} />
+                              </span>
+                            )
                           )}
                           {r.link && (
                             <a href={r.link} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-medium text-navy-700 hover:underline">
@@ -109,8 +118,8 @@ export default function ServiceDetailPage({ admin }: { admin?: boolean }) {
   )
 }
 
-/** O cantor altera o próprio tom; vale para esta música em qualquer culto. */
-function MyKey({ serviceId, item, me, onSaved }: { serviceId: number; item: RepertoireItem; me: VocalistRef; onSaved: (d: ServiceDetail) => void }) {
+/** O cantor (solo) altera o tom da música; vale para esta música em qualquer culto. */
+function MyKey({ serviceId, item, onSaved }: { serviceId: number; item: RepertoireItem; onSaved: (d: ServiceDetail) => void }) {
   const save = async (key: string | null) => {
     if (!key) return toast.error('Escolha um tom.')
     try {
@@ -120,5 +129,9 @@ function MyKey({ serviceId, item, me, onSaved }: { serviceId: number; item: Repe
       toast.error(errorMessage(err))
     }
   }
-  return <SingerKeyChip name="Você" value={me.key} highlight onKeyChange={save} />
+  return (
+    <span className="inline-flex items-center gap-1.5 rounded-full bg-gold-50 py-1 pr-1.5 pl-3 text-sm font-semibold text-navy-900 ring-1 ring-gold-100">
+      Seu tom <KeyPicker value={item.key} onChange={save} label={`Seu tom em ${item.title}`} />
+    </span>
+  )
 }
