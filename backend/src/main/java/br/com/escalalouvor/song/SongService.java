@@ -89,7 +89,7 @@ public class SongService {
     private static void apply(Song song, SongRequest request) {
         Links.validate(request.link());
         song.setArtist(blankToNull(request.artist()));
-        song.setOriginalKey(blankToNull(request.originalKey()));
+        song.setOriginalKey(br.com.escalalouvor.common.MusicalKeys.clean(request.originalKey()));
         song.setLink(blankToNull(request.link()));
         song.setNotes(blankToNull(request.notes()));
     }

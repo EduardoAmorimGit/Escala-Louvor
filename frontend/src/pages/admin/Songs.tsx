@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
 import { api, ApiError, errorMessage } from '../../api/client'
 import type { Musician, Song } from '../../api/types'
-import { SingerKeyChip } from '../../components/KeyPicker'
+import { KeyPicker, SingerKeyChip } from '../../components/KeyPicker'
 import { Popover } from '../../components/Popover'
 import { Button, Card, EmptyState, ErrorState, Field, Input, Modal, PageHeader, Spinner, Textarea } from '../../components/ui'
 import { isUrl, linkLabel } from '../../lib/format'
@@ -122,12 +122,16 @@ export function SongForm({ song, onClose, onSaved }: { song: Song | null; onClos
         <Field label="Nome da música" htmlFor="s-title" error={errors.title}>
           <Input id="s-title" value={form.title} onChange={set('title')} invalid={!!errors.title} autoFocus />
         </Field>
-        <div className="grid gap-4 sm:grid-cols-[1fr_120px]">
+        <div className="grid gap-4 sm:grid-cols-[1fr_180px]">
           <Field label="Artista ou banda (opcional)" htmlFor="s-artist">
             <Input id="s-artist" value={form.artist} onChange={set('artist')} />
           </Field>
           <Field label="Tom original" htmlFor="s-key">
-            <Input id="s-key" value={form.originalKey} onChange={set('originalKey')} maxLength={10} placeholder="Ex.: G" />
+            {/* Seleção entre os tons existentes (12 notas, maior ou menor): não aceita texto livre. */}
+            <div id="s-key" className="flex h-11 items-center gap-2 rounded-xl bg-white px-3 ring-1 ring-slate-200 ring-inset">
+              <KeyPicker value={form.originalKey} onChange={(k) => setForm({ ...form, originalKey: k ?? '' })} label="Tom original" />
+              <span className="text-xs text-slate-400">{form.originalKey ? 'Clique para trocar' : 'Escolher'}</span>
+            </div>
           </Field>
         </div>
         <Field label="Link (YouTube, Spotify...)" htmlFor="s-link" error={errors.link}>

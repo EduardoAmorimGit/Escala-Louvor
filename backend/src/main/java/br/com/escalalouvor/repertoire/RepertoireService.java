@@ -2,6 +2,7 @@ package br.com.escalalouvor.repertoire;
 
 import br.com.escalalouvor.common.ApiException;
 import br.com.escalalouvor.common.Links;
+import br.com.escalalouvor.common.MusicalKeys;
 import br.com.escalalouvor.repertoire.RepertoireDtos.RepertoireItem;
 import br.com.escalalouvor.repertoire.RepertoireDtos.RepertoireItemRequest;
 import br.com.escalalouvor.repertoire.RepertoireDtos.SingerKey;
@@ -71,7 +72,7 @@ public class RepertoireService {
     @Transactional
     public void setSingerKey(Long songId, Long userId, String key) {
         SingerSongKey.Id id = new SingerSongKey.Id(songId, userId);
-        String clean = blankToNull(key);
+        String clean = MusicalKeys.clean(key);
         if (clean == null) {
             singerKeys.findById(id).ifPresent(singerKeys::delete);
             return;
@@ -123,6 +124,9 @@ public class RepertoireService {
                 }
             }
             Links.validate(item.link());
+            // Tons inválidos são recusados antes de alterar qualquer coisa.
+            MusicalKeys.clean(item.key());
+            vocalistsOf(item).forEach(v -> MusicalKeys.clean(v.key()));
         }
 
         serviceSongs.deleteByService(serviceId);
@@ -134,18 +138,17 @@ public class RepertoireService {
         for (RepertoireItemRequest item : items) {
             Song song = songMap.get(item.songId());
             ServiceSong entry = new ServiceSong(managed, song, position++);
-            entry.setSongKey(blankToNull(item.key()));
             entry.setLink(blankToNull(item.link()));
             entry.setNotes(blankToNull(item.notes()));
             List<VocalistRequest> singers = vocalistsOf(item);
             // Um cantor por música: o tom da música é o tom desse cantor no banco de músicas.
             // Um tom informado aqui vira o tom do cantor nesta música.
-            String key = blankToNull(item.key());
+            String key = MusicalKeys.clean(item.key());
             if (singers.size() == 1) {
                 VocalistRequest solo = singers.get(0);
                 SingerSongKey.Id id = new SingerSongKey.Id(song.getId(), solo.userId());
                 if (key == null) {
-                    key = blankToNull(solo.key());
+                    key = MusicalKeys.clean(solo.key());
                 }
                 if (key == null && remembered.containsKey(id)) {
                     key = remembered.get(id).getSongKey();
@@ -174,7 +177,10 @@ public class RepertoireService {
                 .filter(v -> v.getUser().getId().equals(userId))
                 .findFirst()
                 .orElseThrow(() -> ApiException.forbidden("Você só pode alterar o tom das músicas que você canta."));
-        String clean = key.trim();
+        String clean = MusicalKeys.clean(key);
+        if (clean == null) {
+            throw ApiException.badRequest("Escolha um tom.");
+        }
         mine.setSongKey(clean);
         entry.setSongKey(clean);
         SingerSongKey.Id id = new SingerSongKey.Id(entry.getSong().getId(), userId);
