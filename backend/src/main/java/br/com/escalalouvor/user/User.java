@@ -44,6 +44,10 @@ public class User {
     @JoinColumn(name = "band_id")
     private Band band;
 
+    /** Código secreto incluído no token; trocar invalida todos os logins abertos desta conta. */
+    @Column(name = "security_stamp", nullable = false, length = 36)
+    private String securityStamp = java.util.UUID.randomUUID().toString();
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
@@ -77,10 +81,27 @@ public class User {
     public String getEmail() { return email; }
     public void setEmail(String email) { this.email = email; }
     public String getPasswordHash() { return passwordHash; }
-    public void setPasswordHash(String passwordHash) { this.passwordHash = passwordHash; }
+    /** Trocar a senha desconecta os logins abertos com a senha antiga. */
+    public void setPasswordHash(String passwordHash) {
+        if (this.passwordHash != null) {
+            rotateSecurityStamp();
+        }
+        this.passwordHash = passwordHash;
+    }
     public Role getRole() { return role; }
     public boolean isActive() { return active; }
-    public void setActive(boolean active) { this.active = active; }
+    public void setActive(boolean active) {
+        if (this.active && !active) {
+            rotateSecurityStamp();
+        }
+        this.active = active;
+    }
+
+    public String getSecurityStamp() { return securityStamp; }
+
+    public void rotateSecurityStamp() {
+        securityStamp = java.util.UUID.randomUUID().toString();
+    }
     public Instant getCreatedAt() { return createdAt; }
     public boolean isAdmin() { return role == Role.ADMIN; }
     public Band getBand() { return band; }

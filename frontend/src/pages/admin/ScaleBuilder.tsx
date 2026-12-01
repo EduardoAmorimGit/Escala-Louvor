@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import { api, errorMessage } from '../../api/client'
 import type { AvailabilityStatus, Instrument, MonthData, MusicianAvailability, ScaleData, ScaleStatus } from '../../api/types'
 import { ServiceList } from '../../components/ServiceList'
+import { Popover } from '../../components/Popover'
 import { MonthEmpty, MonthPicker, ScaleBadge } from '../../components/shared'
 import { Badge, Button, Card, CardHeader, EmptyState, ErrorState, Modal, PageHeader, Spinner, Tabs, cx } from '../../components/ui'
 import { serviceTitle, plural } from '../../lib/format'
@@ -140,7 +141,6 @@ function TeamEditor({ serviceId, onSaved, onGoToSongs, onDirtyChange }: { servic
   const { data, setData, error, loading, reload } = useApi<ScaleData>(`/api/admin/services/${serviceId}/scale`)
   const instruments = useApi<Instrument[]>('/api/admin/instruments')
   const [slots, setSlots] = useState<Slot[]>([])
-  const [showAll, setShowAll] = useState(false)
   const [saving, setSaving] = useState<ScaleStatus | null>(null)
   const [confirm, setConfirm] = useState<{ status: ScaleStatus; people: MusicianAvailability[] } | null>(null)
 
@@ -151,6 +151,7 @@ function TeamEditor({ serviceId, onSaved, onGoToSongs, onDirtyChange }: { servic
   const byId = useMemo(() => new Map(data?.candidates.map((c) => [c.id, c]) ?? []), [data])
   // Nomes também de quem já está na escala mas foi desativado (não aparece entre os candidatos).
   const names = useMemo(() => new Map(data?.assignments.map((a) => [a.userId, a.fullName]) ?? []), [data])
+  const participation = useMemo(() => new Map(data?.assignments.map((a) => [a.userId, a.participation]) ?? []), [data])
   const original = useMemo(() => JSON.stringify(data?.assignments.map((a) => ({ userId: a.userId, instrumentId: a.instrumentId })) ?? []), [data])
   const dirty = !!data && JSON.stringify(slots) !== original
   useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange])
@@ -207,7 +208,8 @@ function TeamEditor({ serviceId, onSaved, onGoToSongs, onDirtyChange }: { servic
 
   const candidatesFor = (instrumentId: number) =>
     data.candidates
-      .filter((c) => showAll || c.instruments.some((i) => i.id === instrumentId))
+      // Só quem tem a habilidade (instrumento ou Vocal) no cadastro.
+      .filter((c) => c.instruments.some((i) => i.id === instrumentId))
       .filter((c) => !slots.some((s) => s.userId === c.id && s.instrumentId === instrumentId))
       .sort((a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status] || a.fullName.localeCompare(b.fullName))
 
@@ -219,10 +221,6 @@ function TeamEditor({ serviceId, onSaved, onGoToSongs, onDirtyChange }: { servic
           <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-full bg-slate-400" /> Não respondeu</span>
           <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-full bg-red-500" /> Indisponível</span>
         </div>
-        <label className="flex items-center gap-2 text-xs text-slate-600">
-          <input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} className="size-4 rounded border-slate-300" />
-          Mostrar quem não tem a habilidade
-        </label>
       </div>
 
       <ul className="divide-y divide-slate-100">
@@ -239,6 +237,8 @@ function TeamEditor({ serviceId, onSaved, onGoToSongs, onDirtyChange }: { servic
                   {assigned.map((s) => {
                     const m = byId.get(s.userId)
                     const st = m?.status ?? 'PENDING'
+                    // Situação salva (escala publicada): aguardando confirmação ou recusou.
+                    const part = participation.get(s.userId)
                     return (
                       <motion.span
                         layout
@@ -250,8 +250,10 @@ function TeamEditor({ serviceId, onSaved, onGoToSongs, onDirtyChange }: { servic
                         className={cx('inline-flex h-9 items-center gap-2 rounded-lg pr-1 pl-3 text-sm font-semibold ring-1 ring-inset', st === 'AVAILABLE' ? 'bg-emerald-50 text-emerald-800 ring-emerald-200' : st === 'UNAVAILABLE' ? 'bg-red-50 text-red-800 ring-red-200' : 'bg-slate-50 text-slate-700 ring-slate-200')}
                       >
                         {st !== 'AVAILABLE' && <AlertTriangle className="size-3.5" aria-label={STATUS_LABEL[st]} />}
-                        {m?.fullName ?? names.get(s.userId) ?? 'Músico'}
+                        <span className={part === 'DECLINED' ? 'line-through opacity-70' : ''}>{m?.fullName ?? names.get(s.userId) ?? 'Músico'}</span>
                         {!m && <span className="text-xs font-normal">(desativado)</span>}
+                        {published && part === 'PENDING' && <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-bold text-amber-800">aguardando confirmação</span>}
+                        {part === 'DECLINED' && <span className="rounded bg-red-100 px-1.5 py-0.5 text-[11px] font-bold text-red-700">recusou</span>}
                         <button onClick={() => remove(s)} className="rounded p-1 hover:bg-black/5" aria-label={`Remover ${m?.fullName ?? names.get(s.userId)} de ${f.name}`}><X className="size-3.5" /></button>
                       </motion.span>
                     )
@@ -282,7 +284,7 @@ function TeamEditor({ serviceId, onSaved, onGoToSongs, onDirtyChange }: { servic
         <div className="flex gap-3">
           <AlertTriangle className="mt-0.5 size-5 shrink-0 text-amber-600" />
           <div className="text-sm text-slate-700">
-            <p>Estes integrantes não marcaram disponibilidade para este culto:</p>
+            <p>Estes integrantes não marcaram disponibilidade para este culto. Ao publicar, cada um recebe um aviso para confirmar se vai participar; só entra na escala quem confirmar.</p>
             <ul className="mt-3 space-y-1">
               {confirm?.people.map((p) => (
                 <li key={p.id} className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-1.5">
@@ -300,7 +302,7 @@ function TeamEditor({ serviceId, onSaved, onGoToSongs, onDirtyChange }: { servic
 
 function AddSelect({ options, onPick, label, busyWith }: { options: MusicianAvailability[]; onPick: (id: number) => void; label: string; busyWith: (userId: number) => string | null }) {
   const [open, setOpen] = useState(false)
-  const root = useRef<HTMLDivElement>(null)
+  const button = useRef<HTMLButtonElement>(null)
   const busy = options.filter((o) => busyWith(o.id))
   const free = options.filter((o) => !busyWith(o.id))
   const groups: [AvailabilityStatus, string, string][] = [
@@ -308,23 +310,12 @@ function AddSelect({ options, onPick, label, busyWith }: { options: MusicianAvai
     ['PENDING', 'Não responderam', 'bg-slate-400'],
     ['UNAVAILABLE', 'Indisponíveis', 'bg-red-500'],
   ]
-
   const close = useCallback(() => setOpen(false), [])
-  useEffect(() => {
-    if (!open) return
-    const onDown = (e: MouseEvent) => !root.current?.contains(e.target as Node) && close()
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close()
-    document.addEventListener('mousedown', onDown)
-    document.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('mousedown', onDown)
-      document.removeEventListener('keydown', onKey)
-    }
-  }, [open, close])
 
   return (
-    <div ref={root} className="relative">
+    <>
       <button
+        ref={button}
         type="button"
         aria-label={label}
         aria-haspopup="menu"
@@ -334,51 +325,40 @@ function AddSelect({ options, onPick, label, busyWith }: { options: MusicianAvai
       >
         <Plus className="size-4" /> Adicionar
       </button>
-      <AnimatePresence>
-        {open && (
-          <motion.div
-            role="menu"
-            initial={{ opacity: 0, y: -4, scale: 0.97 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -4, scale: 0.97 }}
-            transition={{ duration: 0.15 }}
-            className="absolute left-0 z-30 mt-1.5 max-h-72 w-64 origin-top-left overflow-y-auto rounded-xl bg-white p-1.5 shadow-(--shadow-pop)"
-          >
-            {free.length === 0 && busy.length === 0 && <p className="px-3 py-2 text-sm text-slate-500">Ninguém com essa habilidade.</p>}
-            {groups.map(([status, title, dot]) => {
-              const list = free.filter((o) => o.status === status)
-              return list.length ? (
-                <div key={status} className="py-1">
-                  <p className="px-2.5 pb-1 text-[11px] font-bold tracking-wider text-slate-400 uppercase">{title}</p>
-                  {list.map((o) => (
-                    <button
-                      key={o.id}
-                      role="menuitem"
-                      type="button"
-                      onClick={() => {
-                        onPick(o.id)
-                        close()
-                      }}
-                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-sm text-slate-700 hover:bg-navy-50 hover:text-navy-900 focus:bg-navy-50 focus:outline-none"
-                    >
-                      <span className={cx('size-2 shrink-0 rounded-full', dot)} />
-                      {o.fullName}
-                    </button>
-                  ))}
-                </div>
-              ) : null
-            })}
-            {busy.length > 0 && (
-              <div className="border-t border-slate-100 py-1">
-                <p className="px-2.5 pt-1 pb-1 text-[11px] font-bold tracking-wider text-slate-400 uppercase">Já em outro instrumento</p>
-                {busy.map((o) => (
-                  <p key={o.id} className="px-2.5 py-1.5 text-sm text-slate-400">{o.fullName} ({busyWith(o.id)})</p>
-                ))}
-              </div>
-            )}
-          </motion.div>
+      <Popover anchor={button} open={open} onClose={close} width={256}>
+        {free.length === 0 && busy.length === 0 && <p className="px-3 py-2 text-sm text-slate-500">Ninguém com essa habilidade.</p>}
+        {groups.map(([status, title, dot]) => {
+          const list = free.filter((o) => o.status === status)
+          return list.length ? (
+            <div key={status} className="py-1">
+              <p className="px-2.5 pb-1 text-[11px] font-bold tracking-wider text-slate-400 uppercase">{title}</p>
+              {list.map((o) => (
+                <button
+                  key={o.id}
+                  role="menuitem"
+                  type="button"
+                  onClick={() => {
+                    onPick(o.id)
+                    close()
+                  }}
+                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-sm text-slate-700 hover:bg-navy-50 hover:text-navy-900 focus:bg-navy-50 focus:outline-none"
+                >
+                  <span className={cx('size-2 shrink-0 rounded-full', dot)} />
+                  {o.fullName}
+                </button>
+              ))}
+            </div>
+          ) : null
+        })}
+        {busy.length > 0 && (
+          <div className="border-t border-slate-100 py-1">
+            <p className="px-2.5 pt-1 pb-1 text-[11px] font-bold tracking-wider text-slate-400 uppercase">Já em outro instrumento</p>
+            {busy.map((o) => (
+              <p key={o.id} className="px-2.5 py-1.5 text-sm text-slate-400">{o.fullName} ({busyWith(o.id)})</p>
+            ))}
+          </div>
         )}
-      </AnimatePresence>
-    </div>
+      </Popover>
+    </>
   )
 }

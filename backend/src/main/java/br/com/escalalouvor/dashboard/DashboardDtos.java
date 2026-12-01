@@ -19,7 +19,8 @@ public final class DashboardDtos {
     public record Notice(String level, String message) {
     }
 
+    /** pendingConfirmations: cultos em que foi escalado sem ter marcado disponibilidade e ainda não respondeu. */
     public record MusicianDashboard(MyScaleEntry nextScale, List<MyScaleEntry> publishedScales,
-            List<OpenMonthStatus> openMonths, List<Notice> notices) {
+            List<MyScaleEntry> pendingConfirmations, List<OpenMonthStatus> openMonths, List<Notice> notices) {
     }
 }

@@ -1,11 +1,12 @@
-import { ArrowLeft, ExternalLink, Mic, Music4, Users } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, ExternalLink, Mic, Music4, Users } from 'lucide-react'
 import { toast } from 'sonner'
 import { api, errorMessage } from '../api/client'
-import { Link, useParams } from 'react-router-dom'
-import type { RepertoireItem, ServiceDetail, VocalistRef } from '../api/types'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { ParticipationButtons } from '../components/ParticipationPrompt'
+import type { RepertoireItem, ServiceDetail } from '../api/types'
 import { useAuth } from '../auth/AuthContext'
 import { ActiveBadge, ScaleBadge } from '../components/shared'
-import { SingerKeyChip } from '../components/KeyPicker'
+import { KeyBadge, KeyPicker } from '../components/KeyPicker'
 import { Badge, Card, CardHeader, EmptyState, ErrorState, PageHeader, Spinner } from '../components/ui'
 import { linkLabel, serviceTitle, plural } from '../lib/format'
 import { useApi } from '../lib/useApi'
@@ -14,6 +15,7 @@ import { useApi } from '../lib/useApi'
 export default function ServiceDetailPage({ admin }: { admin?: boolean }) {
   const { id } = useParams()
   const { user } = useAuth()
+  const navigate = useNavigate()
   const { data, setData, error, loading, reload } = useApi<ServiceDetail>(admin ? `/api/admin/services/${id}/detail` : `/api/me/services/${id}`)
   const back = admin ? '/admin/cultos' : '/app/escala'
 
@@ -39,6 +41,22 @@ export default function ServiceDetailPage({ admin }: { admin?: boolean }) {
               </>
             }
           />
+          {data.myParticipation === 'PENDING' && (
+            <div className="mb-6 flex flex-wrap items-center gap-4 rounded-2xl bg-amber-50 px-5 py-4 ring-1 ring-amber-200">
+              <AlertTriangle className="size-5 shrink-0 text-amber-600" />
+              <div className="min-w-56 flex-1">
+                <p className="font-bold text-amber-900">Você foi escalado sem ter marcado disponibilidade.</p>
+                <p className="text-sm text-amber-800">Confirme se vai participar. Enquanto não confirmar, você não aparece na escala para a equipe.</p>
+              </div>
+              <ParticipationButtons
+                serviceId={data.service.id}
+                onAnswered={(detail) => {
+                  if (detail) setData(detail)
+                  else navigate('/app/escala')
+                }}
+              />
+            </div>
+          )}
           <div className="grid gap-6 lg:grid-cols-[1fr_1.6fr]">
             <Card className="self-start">
               <CardHeader title={<span className="flex items-center gap-2"><Users className="size-4 text-navy-600" /> Equipe escalada</span>} />
@@ -53,6 +71,8 @@ export default function ServiceDetailPage({ admin }: { admin?: boolean }) {
                         <p className="truncate font-medium text-slate-800">{m.fullName}</p>
                         <div className="mt-0.5 flex flex-wrap gap-1">
                           {m.functions.map((f) => <Badge key={f.name} tone={f.vocal ? 'gold' : 'navy'}>{f.name}</Badge>)}
+                          {admin && m.participation === 'PENDING' && <Badge tone="amber">Aguardando confirmação</Badge>}
+                          {admin && m.participation === 'DECLINED' && <Badge tone="red">Recusou</Badge>}
                         </div>
                       </div>
                     </li>
@@ -82,12 +102,21 @@ export default function ServiceDetailPage({ admin }: { admin?: boolean }) {
                           {r.vocalists.length === 0 && (
                             <span className="flex items-center gap-1.5 text-slate-500"><Mic className="size-4 text-gold-500" /> Vocal não definido</span>
                           )}
-                          {r.vocalists.map((v) =>
-                            !admin && v.id === user?.id ? (
-                              <MyKey key={v.id} serviceId={data.service.id} item={r} me={v} onSaved={setData} />
+                          {r.vocalists.map((v) => (
+                            <span key={v.id} className={`inline-flex h-8 items-center gap-1.5 rounded-full py-1 pr-3 pl-1 text-sm font-semibold ${v.id === user?.id ? 'bg-navy-900 text-white' : 'bg-white text-slate-700 ring-1 ring-slate-200'}`}>
+                              <span className={`grid size-6 place-items-center rounded-full text-xs font-bold ${v.id === user?.id ? 'bg-white/15' : 'bg-navy-50 text-navy-700'}`}>{v.fullName.slice(0, 1)}</span>
+                              {v.id === user?.id ? 'Você' : v.fullName.split(' ')[0]}
+                            </span>
+                          ))}
+                          {r.vocalists.length > 0 && (
+                            // Um cantor por música; o próprio cantor pode alterar o tom dele.
+                            !admin && r.vocalists[0].id === user?.id ? (
+                              <MyKey serviceId={data.service.id} item={r} onSaved={setData} />
                             ) : (
-                              <SingerKeyChip key={v.id} name={v.fullName.split(' ')[0]} value={v.key} />
-                            ),
+                              <span className="inline-flex items-center gap-1.5 rounded-full bg-gold-50 py-1 pr-1.5 pl-3 text-sm font-semibold text-navy-900 ring-1 ring-gold-100">
+                                Tom <KeyBadge value={r.key} />
+                              </span>
+                            )
                           )}
                           {r.link && (
                             <a href={r.link} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-medium text-navy-700 hover:underline">
@@ -109,8 +138,8 @@ export default function ServiceDetailPage({ admin }: { admin?: boolean }) {
   )
 }
 
-/** O cantor altera o próprio tom; vale para esta música em qualquer culto. */
-function MyKey({ serviceId, item, me, onSaved }: { serviceId: number; item: RepertoireItem; me: VocalistRef; onSaved: (d: ServiceDetail) => void }) {
+/** O cantor altera o tom em que faz a música; vale para esta música em qualquer culto. */
+function MyKey({ serviceId, item, onSaved }: { serviceId: number; item: RepertoireItem; onSaved: (d: ServiceDetail) => void }) {
   const save = async (key: string | null) => {
     if (!key) return toast.error('Escolha um tom.')
     try {
@@ -120,5 +149,9 @@ function MyKey({ serviceId, item, me, onSaved }: { serviceId: number; item: Repe
       toast.error(errorMessage(err))
     }
   }
-  return <SingerKeyChip name="Você" value={me.key} highlight onKeyChange={save} />
+  return (
+    <span className="inline-flex items-center gap-1.5 rounded-full bg-gold-50 py-1 pr-1.5 pl-3 text-sm font-semibold text-navy-900 ring-1 ring-gold-100">
+      Seu tom <KeyPicker value={item.key} onChange={save} label={`Seu tom em ${item.title}`} />
+    </span>
+  )
 }

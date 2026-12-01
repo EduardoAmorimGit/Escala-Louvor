@@ -59,6 +59,20 @@ public abstract class IntegrationTest {
         return musicianService.createMusician(new MusicianData(name, unique(name), "senha123", ids, null, true));
     }
 
+    @Autowired
+    protected br.com.escalalouvor.availability.AvailabilityRepository availabilityRepository;
+
+    @Autowired
+    protected br.com.escalalouvor.schedule.WorshipServiceRepository serviceRepository;
+
+    /** Marca o músico como disponível no culto (como se ele tivesse respondido). */
+    protected void available(Long serviceId, User... musicians) {
+        for (User musician : musicians) {
+            availabilityRepository.save(new br.com.escalalouvor.availability.Availability(
+                    serviceRepository.getReferenceById(serviceId), users.getReferenceById(musician.getId()), true));
+        }
+    }
+
     protected User admin() {
         return users.save(new User("Admin", unique("admin"), passwordEncoder.encode("senha12345"), Role.ADMIN));
     }

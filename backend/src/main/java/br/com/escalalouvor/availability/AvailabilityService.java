@@ -102,7 +102,7 @@ public class AvailabilityService {
         // Funções do músico em escalas publicadas deste mês.
         Map<Long, List<String>> myFunctions = new HashMap<>();
         for (ScaleAssignment a : assignments.findForUserInMonth(userId, schedule.getId())) {
-            if (a.getService().isPublished()) {
+            if (a.getService().isPublished() && !a.isDeclined()) {
                 myFunctions.computeIfAbsent(a.getService().getId(), k -> new ArrayList<>())
                         .add(a.getInstrument().getName());
             }

@@ -178,7 +178,7 @@ public class DemoDataSeeder implements ApplicationRunner {
             repertoireService.save(first.getId(), List.of(
                     item(songIds, "Bondade de Deus", "G", vocalists(musicians, "maria")),
                     item(songIds, "Ousado Amor", "D", vocalists(musicians, "juliana")),
-                    item(songIds, "Grandes Coisas", "A", vocalists(musicians, "maria", "juliana")),
+                    item(songIds, "Grandes Coisas", "A", vocalists(musicians, "maria")),
                     item(songIds, "Aquieta Minh'alma", "E", vocalists(musicians, "juliana"))));
 
             WorshipService second = weekend.get(1);
@@ -190,7 +190,7 @@ public class DemoDataSeeder implements ApplicationRunner {
             repertoireService.save(second.getId(), List.of(
                     item(songIds, "Lugar Secreto", "C", vocalists(musicians, "ana")),
                     item(songIds, "Raridade", "B", vocalists(musicians, "lucas")),
-                    item(songIds, "Deus de Promessas", "G", vocalists(musicians, "ana", "lucas")),
+                    item(songIds, "Deus de Promessas", "G", vocalists(musicians, "ana")),
                     item(songIds, "Tua Graça Me Basta", "D", vocalists(musicians, "lucas"))));
 
             WorshipService third = weekend.get(2);

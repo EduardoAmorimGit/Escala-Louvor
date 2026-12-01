@@ -68,7 +68,11 @@ public class DashboardService {
 
     @Transactional(readOnly = true)
     public MusicianDashboard musician(Long userId) {
-        List<MyScaleEntry> scales = detailService.myUpcoming(userId);
+        List<MyScaleEntry> all = detailService.myUpcoming(userId);
+        List<MyScaleEntry> pending = all.stream()
+                .filter(e -> e.participation() == br.com.escalalouvor.scale.Participation.PENDING).toList();
+        List<MyScaleEntry> scales = all.stream()
+                .filter(e -> e.participation() == br.com.escalalouvor.scale.Participation.CONFIRMED).toList();
         List<OpenMonthStatus> open = new ArrayList<>();
         List<Notice> notices = new ArrayList<>();
         for (OpenMonth m : availabilityService.openMonths()) {
@@ -83,9 +87,14 @@ public class DashboardService {
                         + " foi registrada. Você pode alterá-la enquanto o prazo estiver aberto."));
             }
         }
-        if (scales.isEmpty()) {
+        if (!pending.isEmpty()) {
+            notices.add(0, new Notice("warning", pending.size() == 1
+                    ? "Você foi escalado em um culto sem ter marcado disponibilidade. Confirme se vai participar."
+                    : "Você foi escalado em " + pending.size() + " cultos sem ter marcado disponibilidade. Confirme se vai participar."));
+        }
+        if (scales.isEmpty() && pending.isEmpty()) {
             notices.add(new Notice("info", "Você ainda não está escalado em nenhum culto publicado."));
         }
-        return new MusicianDashboard(scales.isEmpty() ? null : scales.get(0), scales, open, notices);
+        return new MusicianDashboard(scales.isEmpty() ? null : scales.get(0), scales, pending, open, notices);
     }
 }

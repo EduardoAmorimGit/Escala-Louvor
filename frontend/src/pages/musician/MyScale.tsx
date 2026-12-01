@@ -27,6 +27,7 @@ export default function MyScale() {
                 <ServiceLine service={e.service} />
                 <div className="mt-4 flex flex-wrap gap-1">
                   {e.myFunctions.map((f) => <Badge key={f} tone="gold">{f}</Badge>)}
+                  {e.participation === 'PENDING' && <Badge tone="amber">Confirme sua participação</Badge>}
                 </div>
                 <div className="mt-4 flex items-center gap-4 border-t border-slate-100 pt-3 text-sm text-slate-500">
                   <span className="flex items-center gap-1.5"><Users className="size-4" /> {plural(e.teamSize, 'integrante', 'integrantes')}</span>

@@ -21,6 +21,7 @@ import MyProfile from './pages/musician/MyProfile'
 import MyScale from './pages/musician/MyScale'
 import Login from './pages/public/Login'
 import Register from './pages/public/Register'
+import ResetPassword from './pages/public/ResetPassword'
 import ServiceDetailPage from './pages/ServiceDetailPage'
 
 function home(role: Role) {
@@ -64,6 +65,7 @@ export default function App() {
           <Route path="/login" element={<PublicOnly><Login /></PublicOnly>} />
           <Route path="/cadastro" element={<PublicOnly><Register /></PublicOnly>} />
           <Route path="/convite/:code" element={<PublicOnly><Register /></PublicOnly>} />
+          <Route path="/redefinir-senha/:token" element={<ResetPassword />} />
 
           <Route path="/app" element={<RequireRole role="MUSICIAN"><AppLayout /></RequireRole>}>
             <Route index element={<MusicianDashboard />} />
