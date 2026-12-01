@@ -84,6 +84,15 @@ public class ScaleController {
         return detailService.forMusician(id, currentUser.require().getId());
     }
 
+    /** Escalado sem ter marcado disponibilidade: confirma ou recusa a participação. */
+    @org.springframework.web.bind.annotation.PostMapping("/api/me/services/{id}/participation")
+    org.springframework.http.ResponseEntity<ServiceDetail> participation(@PathVariable Long id,
+            @Valid @RequestBody ServiceDetailDtos.ParticipationRequest request) {
+        ServiceDetail detail = detailService.answerParticipation(id, currentUser.require().getId(), request.participate());
+        return detail == null ? org.springframework.http.ResponseEntity.noContent().build()
+                : org.springframework.http.ResponseEntity.ok(detail);
+    }
+
     /** O cantor altera o próprio tom em uma música do culto em que está escalado. */
     @PutMapping("/api/me/services/{id}/repertoire/{entryId}/key")
     ServiceDetail changeMyKey(@PathVariable Long id, @PathVariable Long entryId,

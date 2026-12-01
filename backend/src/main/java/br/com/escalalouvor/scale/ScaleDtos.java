@@ -14,7 +14,7 @@ public final class ScaleDtos {
     }
 
     public record AssignmentResponse(Long id, Long userId, String fullName, Long instrumentId, String functionName,
-            boolean vocal, boolean userActive, AvailabilityStatus availability) {
+            boolean vocal, boolean userActive, AvailabilityStatus availability, Participation participation) {
     }
 
     public record ScaleResponse(ServiceResponse service, List<AssignmentResponse> assignments,

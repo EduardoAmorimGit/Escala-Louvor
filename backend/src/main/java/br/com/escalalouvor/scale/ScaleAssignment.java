@@ -37,6 +37,10 @@ public class ScaleAssignment {
     @Column(nullable = false)
     private int position;
 
+    /** O músico recusou participar (foi escalado sem ter marcado disponibilidade). */
+    @Column(nullable = false)
+    private boolean declined;
+
     protected ScaleAssignment() {
     }
 
@@ -53,4 +57,6 @@ public class ScaleAssignment {
     public Instrument getInstrument() { return instrument; }
     public int getPosition() { return position; }
     public boolean isVocal() { return instrument.isVocal(); }
+    public boolean isDeclined() { return declined; }
+    public void setDeclined(boolean declined) { this.declined = declined; }
 }
