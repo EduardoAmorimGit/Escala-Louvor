@@ -211,7 +211,7 @@ function ResetLinkModal({ musician, onClose }: { musician: Musician; onClose: ()
     setLoading(true)
     try {
       const r = await api.post<{ token: string; expiresAt: string }>(`/api/admin/musicians/${musician.id}/password-reset`)
-      setLink({ url: `${window.location.origin}/redefinir-senha/${r.token}`, expiresAt: r.expiresAt })
+      setLink({ url: `${window.location.origin}/redefinir-senha#${r.token}`, expiresAt: r.expiresAt })
     } catch (err) {
       toast.error(errorMessage(err))
     } finally {

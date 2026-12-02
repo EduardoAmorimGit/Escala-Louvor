@@ -1,5 +1,6 @@
 package br.com.escalalouvor;
 
+import br.com.escalalouvor.config.ProfileGuard;
 import java.util.TimeZone;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
@@ -14,6 +15,8 @@ public class EscalaLouvorApplication {
     public static void main(String[] args) {
         // Datas e horários dos cultos seguem sempre o fuso da igreja.
         TimeZone.setDefault(TimeZone.getTimeZone(ZONE));
-        SpringApplication.run(EscalaLouvorApplication.class, args);
+        SpringApplication application = new SpringApplication(EscalaLouvorApplication.class);
+        application.addListeners(new ProfileGuard());
+        application.run(args);
     }
 }

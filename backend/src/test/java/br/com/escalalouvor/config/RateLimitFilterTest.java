@@ -44,4 +44,25 @@ class RateLimitFilterTest {
             assertThat(response.getStatus()).isEqualTo(200);
         }
     }
+
+    @Test
+    void esqueceIpsSemTentativaRecente() throws Exception {
+        java.util.concurrent.atomic.AtomicLong now = new java.util.concurrent.atomic.AtomicLong(0);
+        Clock moving = new Clock() {
+            @Override public java.time.ZoneId getZone() { return ZoneOffset.UTC; }
+            @Override public Clock withZone(java.time.ZoneId zone) { return this; }
+            @Override public Instant instant() { return Instant.ofEpochMilli(now.get()); }
+        };
+        RateLimitFilter small = new RateLimitFilter(3, Duration.ofMinutes(1), moving, JsonMapper.builder().build(), 5);
+        for (int i = 0; i < 6; i++) {
+            MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/auth/login");
+            request.setRemoteAddr("10.1.0." + i);
+            small.doFilter(request, new MockHttpServletResponse(), new MockFilterChain());
+        }
+        now.addAndGet(Duration.ofMinutes(2).toMillis());
+        MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/auth/login");
+        request.setRemoteAddr("10.2.0.1");
+        small.doFilter(request, new MockHttpServletResponse(), new MockFilterChain());
+        assertThat(small.trackedClients()).isEqualTo(1);
+    }
 }

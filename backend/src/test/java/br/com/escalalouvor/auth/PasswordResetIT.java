@@ -36,6 +36,16 @@ class PasswordResetIT extends IntegrationTest {
         return JsonPath.read(body, "$.token");
     }
 
+    private org.springframework.test.web.servlet.ResultActions preview(String token) throws Exception {
+        return mvc.perform(post("/api/public/password-reset/preview").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"token\":\"%s\"}".formatted(token)));
+    }
+
+    private org.springframework.test.web.servlet.ResultActions reset(String token, String password) throws Exception {
+        return mvc.perform(post("/api/public/password-reset").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"token\":\"%s\",\"password\":\"%s\"}".formatted(token, password)));
+    }
+
     private void login(User musician, String password, int expected) throws Exception {
         mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"email\":\"%s\",\"password\":\"%s\"}".formatted(musician.getEmail(), password)))
@@ -48,18 +58,16 @@ class PasswordResetIT extends IntegrationTest {
         User musician = musician("Esqueceu Senha", false, List.of());
         String token = issue(leader, musician);
 
-        mvc.perform(get("/api/public/password-reset/" + token))
+        preview(token)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.firstName").value("Esqueceu"));
-        mvc.perform(post("/api/public/password-reset/" + token).contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"password\":\"novaSenha9\"}"))
+        reset(token, "novaSenha9")
                 .andExpect(status().isNoContent());
 
         login(musician, "novaSenha9", 200);
         login(musician, "senha123", 401);
         // Link de uso único.
-        mvc.perform(post("/api/public/password-reset/" + token).contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"password\":\"outraSenha9\"}"))
+        reset(token, "outraSenha9")
                 .andExpect(status().isBadRequest());
     }
 
@@ -69,11 +77,10 @@ class PasswordResetIT extends IntegrationTest {
         User musician = musician("Dois Links", false, List.of());
         String first = issue(leader, musician);
         String second = issue(leader, musician);
-        mvc.perform(get("/api/public/password-reset/" + first)).andExpect(status().isBadRequest());
-        mvc.perform(get("/api/public/password-reset/" + second)).andExpect(status().isOk());
-        mvc.perform(get("/api/public/password-reset/codigo-inventado")).andExpect(status().isBadRequest());
-        mvc.perform(post("/api/public/password-reset/" + second).contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"password\":\"123\"}"))
+        preview(first).andExpect(status().isBadRequest());
+        preview(second).andExpect(status().isOk());
+        preview("codigo-inventado").andExpect(status().isBadRequest());
+        reset(second, "123")
                 .andExpect(status().isBadRequest());
     }
 

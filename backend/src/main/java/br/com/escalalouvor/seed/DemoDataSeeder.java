@@ -67,7 +67,12 @@ public class DemoDataSeeder implements ApplicationRunner {
     public DemoDataSeeder(@Value("${app.demo-data.enabled}") boolean enabled, UserRepository users,
             InstrumentRepository instruments, MusicianService musicianService, ScheduleService scheduleService,
             WorshipServiceRepository services, AvailabilityRepository availabilities, ScaleService scaleService,
-            SongRepository songs, RepertoireService repertoireService, Clock clock) {
+            SongRepository songs, RepertoireService repertoireService, Clock clock,
+            org.springframework.core.env.Environment environment) {
+        // Os dados de demonstração criam contas com senha conhecida: só no desenvolvimento.
+        if (enabled && !environment.acceptsProfiles(org.springframework.core.env.Profiles.of("dev"))) {
+            throw new IllegalStateException("DEMO_DATA_ENABLED só pode ser usado no perfil dev");
+        }
         this.enabled = enabled;
         this.users = users;
         this.instruments = instruments;

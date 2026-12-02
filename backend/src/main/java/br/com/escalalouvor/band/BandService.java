@@ -64,6 +64,7 @@ public class BandService {
         Band band = require();
         band.setInviteCode(newCode());
         band.setInviteActive(true);
+        br.com.escalalouvor.security.SecurityEvents.info("invite_regenerated", "");
         return toResponse(band);
     }
 
@@ -71,6 +72,7 @@ public class BandService {
     public BandResponse setInviteActive(boolean active) {
         Band band = require();
         band.setInviteActive(active);
+        br.com.escalalouvor.security.SecurityEvents.info("invite_active", "active={}", active);
         return toResponse(band);
     }
 

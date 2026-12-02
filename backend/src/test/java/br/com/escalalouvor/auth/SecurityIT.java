@@ -2,6 +2,7 @@ package br.com.escalalouvor.auth;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -44,6 +45,17 @@ class SecurityIT extends IntegrationTest {
         mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.user.role").value("MUSICIAN"));
+    }
+
+    @Test
+    void cadastroRecusaSenhaComMenosDeOitoCaracteres() throws Exception {
+        String code = band().getInviteCode();
+        bandService.setInviteActive(true);
+        String body = """
+                {"fullName":"Curta","email":"%s","password":"1234567","inviteCode":"%s"}
+                """.formatted(unique("curta"), code);
+        mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest());
     }
 
     @Test
@@ -132,12 +144,69 @@ class SecurityIT extends IntegrationTest {
     void trocarSenhaDesconectaLoginAntigo() throws Exception {
         User musician = musician("Troca Senha", false, List.of());
         String oldToken = bearer(musician);
-        musicianService.changeOwnPassword(musician.getId(),
-                new br.com.escalalouvor.user.MusicianDtos.PasswordChangeRequest("senha123", "senhaNova9"));
+        String response = mvc.perform(put("/api/auth/password").header("Authorization", oldToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"currentPassword\":\"senha123\",\"newPassword\":\"senhaNova9\"}"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        String newToken = "Bearer " + com.jayway.jsonpath.JsonPath.read(response, "$.token");
         mvc.perform(get("/api/me/profile").header("Authorization", oldToken)).andExpect(status().isUnauthorized());
+        // Quem trocou a senha continua conectado com o token novo.
+        mvc.perform(get("/api/me/profile").header("Authorization", newToken)).andExpect(status().isOk());
         mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"email\":\"%s\",\"password\":\"senhaNova9\"}".formatted(musician.getEmail())))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void liderTrocaAPropriaSenha() throws Exception {
+        User leader = users.save(new User("Líder Senha", unique("lider"), passwordEncoder.encode("senhaLider1"),
+                br.com.escalalouvor.user.Role.ADMIN));
+        mvc.perform(put("/api/auth/password").header("Authorization", bearer(leader))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"currentPassword\":\"errada000\",\"newPassword\":\"senhaLider2\"}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(put("/api/auth/password").header("Authorization", bearer(leader))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"currentPassword\":\"senhaLider1\",\"newPassword\":\"senhaLider2\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.user.role").value("ADMIN"));
+        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"%s\",\"password\":\"senhaLider2\"}".formatted(leader.getEmail())))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void trocarEmailExigeSenhaAtual() throws Exception {
+        User musician = musician("Troca Email", false, List.of());
+        String novo = unique("novoemail");
+        String semSenha = "{\"fullName\":\"Troca Email\",\"email\":\"%s\",\"instrumentIds\":[]}".formatted(novo);
+        mvc.perform(put("/api/me/profile").header("Authorization", bearer(musician))
+                        .contentType(MediaType.APPLICATION_JSON).content(semSenha))
+                .andExpect(status().isBadRequest());
+        String comSenha = "{\"fullName\":\"Troca Email\",\"email\":\"%s\",\"instrumentIds\":[],\"currentPassword\":\"senha123\"}".formatted(novo);
+        mvc.perform(put("/api/me/profile").header("Authorization", bearer(musician))
+                        .contentType(MediaType.APPLICATION_JSON).content(comSenha))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.email").value(novo));
+        // Sem trocar o e-mail, a senha não é pedida.
+        String mesmoEmail = "{\"fullName\":\"Outro Nome\",\"email\":\"%s\",\"instrumentIds\":[]}".formatted(novo);
+        mvc.perform(put("/api/me/profile").header("Authorization", bearer(users.findById(musician.getId()).orElseThrow()))
+                        .contentType(MediaType.APPLICATION_JSON).content(mesmoEmail))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void variasSenhasErradasBloqueiamOEmailMesmoComASenhaCerta() throws Exception {
+        User musician = musician("Forca Bruta", false, List.of());
+        String errada = "{\"email\":\"%s\",\"password\":\"errada000\"}".formatted(musician.getEmail());
+        for (int i = 0; i < 5; i++) {
+            mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content(errada))
+                    .andExpect(status().isUnauthorized());
+        }
+        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"%s\",\"password\":\"senha123\"}".formatted(musician.getEmail())))
+                .andExpect(status().isTooManyRequests());
     }
 
     @Test

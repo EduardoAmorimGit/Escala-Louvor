@@ -39,7 +39,7 @@ export default function Register() {
     const e: Record<string, string> = {}
     if (!form.fullName.trim()) e.fullName = 'Informe o nome completo.'
     if (!/^\S+@\S+\.\S+$/.test(form.email.trim())) e.email = 'Informe um e-mail válido.'
-    if (form.password.length < 6) e.password = 'A senha deve ter pelo menos 6 caracteres.'
+    if (form.password.length < 8) e.password = 'A senha deve ter pelo menos 8 caracteres.'
     if (form.password !== form.confirm) e.confirm = 'As senhas não conferem.'
     setErrors(e)
     return Object.keys(e).length === 0

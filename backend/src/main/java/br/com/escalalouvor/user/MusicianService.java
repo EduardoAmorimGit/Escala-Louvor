@@ -5,7 +5,6 @@ import br.com.escalalouvor.common.ApiException;
 import br.com.escalalouvor.instrument.InstrumentService;
 import br.com.escalalouvor.user.MusicianDtos.AdminMusicianRequest;
 import br.com.escalalouvor.user.MusicianDtos.MusicianResponse;
-import br.com.escalalouvor.user.MusicianDtos.PasswordChangeRequest;
 import br.com.escalalouvor.user.MusicianDtos.ProfileRequest;
 import java.util.List;
 import java.util.Locale;
@@ -79,6 +78,7 @@ public class MusicianService {
         User user = profile.getUser();
         applyCommon(profile, request.fullName(), request.email(), request.phone(), request.instrumentIds());
         if (request.active() != null) {
+            logActiveChange(user, request.active());
             user.setActive(request.active());
         }
         return MusicianResponse.of(profile);
@@ -87,6 +87,7 @@ public class MusicianService {
     @Transactional
     public MusicianResponse setActive(Long userId, boolean active) {
         MusicianProfile profile = profile(userId);
+        logActiveChange(profile.getUser(), active);
         profile.getUser().setActive(active);
         return MusicianResponse.of(profile);
     }
@@ -94,19 +95,16 @@ public class MusicianService {
     @Transactional
     public MusicianResponse updateOwnProfile(Long userId, ProfileRequest request) {
         MusicianProfile profile = profile(userId);
+        User user = profile.getUser();
+        if (!normalizeEmail(request.email()).equals(user.getEmail())) {
+            String password = request.currentPassword();
+            if (password == null || password.isBlank() || br.com.escalalouvor.common.Passwords.tooLong(password)
+                    || !passwordEncoder.matches(password, user.getPasswordHash())) {
+                throw ApiException.badRequest("Para trocar o e-mail, confirme sua senha atual.");
+            }
+        }
         applyCommon(profile, request.fullName(), request.email(), request.phone(), request.instrumentIds());
         return MusicianResponse.of(profile);
-    }
-
-    @Transactional
-    public void changeOwnPassword(Long userId, PasswordChangeRequest request) {
-        User user = users.findById(userId).orElseThrow(() -> ApiException.notFound("Usuário não encontrado."));
-        if (br.com.escalalouvor.common.Passwords.tooLong(request.currentPassword())
-                || !passwordEncoder.matches(request.currentPassword(), user.getPasswordHash())) {
-            throw ApiException.badRequest("A senha atual está incorreta.");
-        }
-        br.com.escalalouvor.common.Passwords.validateNew(request.newPassword());
-        user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
     }
 
     private void applyCommon(MusicianProfile profile, String fullName, String email, String phone,
@@ -116,10 +114,19 @@ public class MusicianService {
         if (users.existsByEmailIgnoreCaseAndIdNot(normalized, user.getId())) {
             throw ApiException.conflict("Já existe uma conta com esse e-mail.");
         }
+        if (!normalized.equals(user.getEmail())) {
+            br.com.escalalouvor.security.SecurityEvents.info("email_changed", "userId={}", user.getId());
+        }
         user.setFullName(fullName.trim());
         user.setEmail(normalized);
         profile.setPhone(blankToNull(phone));
         profile.replaceInstruments(instrumentService.resolve(instrumentIds, profile.getInstruments()));
+    }
+
+    private static void logActiveChange(User user, boolean active) {
+        if (user.isActive() != active) {
+            br.com.escalalouvor.security.SecurityEvents.info("account_active", "userId={} active={}", user.getId(), active);
+        }
     }
 
     private MusicianProfile profile(Long userId) {

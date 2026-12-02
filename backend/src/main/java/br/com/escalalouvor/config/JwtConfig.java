@@ -61,11 +61,11 @@ public class JwtConfig {
     }
 
     // Sem JWT_SECRET, uma chave aleatória mantém o desenvolvimento funcionando (tokens morrem
-    // ao reiniciar). No perfil 'prod', segredo ausente ou curto impede a inicialização.
+    // ao reiniciar). Fora dos perfis dev/test, segredo ausente ou curto impede a inicialização.
     static byte[] resolveSecret(String secret, Environment environment) {
         if (secret == null || secret.isBlank()) {
-            if (environment.acceptsProfiles(Profiles.of("prod"))) {
-                throw new IllegalStateException("JWT_SECRET deve ser definido no perfil 'prod'");
+            if (!environment.acceptsProfiles(Profiles.of("dev | test"))) {
+                throw new IllegalStateException("JWT_SECRET deve ser definido fora do desenvolvimento");
             }
             log.warn("JWT_SECRET não definido; usando chave aleatória. Os tokens não sobrevivem a um reinício.");
             byte[] random = new byte[MIN_SECRET_BYTES];

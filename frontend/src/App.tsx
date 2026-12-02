@@ -65,7 +65,7 @@ export default function App() {
           <Route path="/login" element={<PublicOnly><Login /></PublicOnly>} />
           <Route path="/cadastro" element={<PublicOnly><Register /></PublicOnly>} />
           <Route path="/convite/:code" element={<PublicOnly><Register /></PublicOnly>} />
-          <Route path="/redefinir-senha/:token" element={<ResetPassword />} />
+          <Route path="/redefinir-senha" element={<ResetPassword />} />
 
           <Route path="/app" element={<RequireRole role="MUSICIAN"><AppLayout /></RequireRole>}>
             <Route index element={<MusicianDashboard />} />
