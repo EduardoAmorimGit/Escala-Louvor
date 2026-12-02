@@ -43,16 +43,19 @@ public final class MusicianDtos {
     public record ActiveRequest(@jakarta.validation.constraints.NotNull(message = "Informe se o cadastro fica ativo.") Boolean active) {
     }
 
-    /** Edição do próprio cadastro pelo músico. */
+    /**
+     * Edição do próprio cadastro pelo músico. Trocar o e-mail (que é o login) exige a senha atual,
+     * para que uma sessão esquecida aberta não baste para tomar a conta.
+     */
     public record ProfileRequest(
             @NotBlank(message = "Informe o nome completo.") @Size(max = 120, message = "Nome muito longo.") String fullName,
             @NotBlank(message = "Informe o e-mail.") @Email(message = "E-mail inválido.") @Size(max = 160) String email,
             @Size(max = 30, message = "Telefone muito longo.") String phone,
-            List<Long> instrumentIds) {
-    }
+            List<Long> instrumentIds,
+            @Size(max = 128) String currentPassword) {
 
-    public record PasswordChangeRequest(
-            @NotBlank(message = "Informe a senha atual.") String currentPassword,
-            @NotBlank(message = "Informe a nova senha.") @Size(min = Passwords.MIN_LENGTH, max = 72, message = "A senha deve ter entre 8 e 72 caracteres.") String newPassword) {
+        public ProfileRequest(String fullName, String email, String phone, List<Long> instrumentIds) {
+            this(fullName, email, phone, instrumentIds, null);
+        }
     }
 }

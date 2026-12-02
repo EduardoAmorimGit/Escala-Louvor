@@ -18,7 +18,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * Limita tentativas de login, cadastro, consulta de convite e nova senha por endereço IP (janela deslizante),
+ * Limita tentativas de login, cadastro, consulta de convite, nova senha e troca de senha por endereço IP (janela deslizante),
  * dificultando a adivinhação de senhas e de códigos de convite.
  * Atrás de um proxy reverso, configure o servidor para repassar o IP real do cliente.
  */
@@ -49,8 +49,10 @@ public class RateLimitFilter extends OncePerRequestFilter {
         String method = request.getMethod();
         boolean auth = "POST".equals(method) && (path.equals("/api/auth/login") || path.equals("/api/auth/register"));
         boolean invite = "GET".equals(method) && path.startsWith("/api/public/invites/");
-        boolean reset = path.startsWith("/api/public/password-reset/");
-        return !(auth || invite || reset);
+        boolean reset = path.startsWith("/api/public/password-reset");
+        // Com uma sessão roubada, a senha atual não pode ser adivinhada sem limite.
+        boolean change = "PUT".equals(method) && path.equals("/api/auth/password");
+        return !(auth || invite || reset || change);
     }
 
     @Override

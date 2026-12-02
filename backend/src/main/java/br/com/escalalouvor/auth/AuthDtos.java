@@ -26,6 +26,12 @@ public final class AuthDtos {
             String inviteCode) {
     }
 
+    /** Troca da própria senha (líder ou músico). */
+    public record PasswordChangeRequest(
+            @NotBlank(message = "Informe a senha atual.") String currentPassword,
+            @NotBlank(message = "Informe a nova senha.") @Size(min = Passwords.MIN_LENGTH, max = 72, message = "A senha deve ter entre 8 e 72 caracteres.") String newPassword) {
+    }
+
     public record AuthUser(Long id, String fullName, String email, Role role) {
     }
 

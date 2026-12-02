@@ -3,6 +3,7 @@ package br.com.escalalouvor.auth;
 import br.com.escalalouvor.auth.AuthDtos.AuthResponse;
 import br.com.escalalouvor.auth.AuthDtos.AuthUser;
 import br.com.escalalouvor.auth.AuthDtos.LoginRequest;
+import br.com.escalalouvor.auth.AuthDtos.PasswordChangeRequest;
 import br.com.escalalouvor.auth.AuthDtos.RegisterRequest;
 import br.com.escalalouvor.band.BandService;
 import br.com.escalalouvor.common.ApiException;
@@ -63,6 +64,23 @@ public class AuthService {
         bandService.resolveInvite(request.inviteCode());
         User user = musicianService.createMusician(new MusicianData(request.fullName(), request.email(),
                 request.password(), request.instrumentIds(), null, true));
+        return toResponse(user);
+    }
+
+    /**
+     * Troca a própria senha. Os logins abertos com a senha antiga caem; quem trocou recebe um
+     * token novo e continua conectado.
+     */
+    @Transactional
+    public AuthResponse changePassword(Long userId, PasswordChangeRequest request) {
+        User user = users.findById(userId).orElseThrow(() -> ApiException.notFound("Usuário não encontrado."));
+        if (br.com.escalalouvor.common.Passwords.tooLong(request.currentPassword())
+                || !passwordEncoder.matches(request.currentPassword(), user.getPasswordHash())) {
+            throw ApiException.badRequest("A senha atual está incorreta.");
+        }
+        br.com.escalalouvor.common.Passwords.validateNew(request.newPassword());
+        user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
+        users.flush();
         return toResponse(user);
     }
 
