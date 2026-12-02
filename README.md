@@ -107,6 +107,14 @@ A aplicação só sobe com um perfil explícito: `dev`, `test` ou `prod`. Um dep
 - Atrás do proxy, o IP real e o HTTPS vêm de `X-Forwarded-For` e `X-Forwarded-Proto`. Eles só são aceitos de proxies confiáveis, que por padrão são o loopback e as redes privadas. Se o proxy usar outro endereço, ajuste `SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES` (expressão regular). Sem isso, o limite de tentativas enxerga um único IP para todos.
 - O build do front-end (`npm run build`) já inclui a Content-Security-Policy. O servidor que publicar o front-end deve enviar também `Strict-Transport-Security`, `X-Frame-Options: DENY` e `X-Content-Type-Options: nosniff`.
 
+## Hospedagem
+
+- **Site:** Vercel, com a pasta `frontend/`. O `vercel.json` cuida das rotas e dos cabeçalhos de segurança. Defina `VITE_API_URL` com o endereço do Render.
+- **API:** Render, com o `backend/Dockerfile`. A imagem já ativa o perfil `prod` e ajusta a memória da JVM para 512 MB. O plano grátis dorme sem uso, e o site avisa quando o servidor está acordando.
+- **Banco:** Supabase, pelo **Session pooler** (IPv4). O Transaction pooler não funciona com o Flyway.
+  - **Desligue a Data API do Supabase.** Ela expõe as tabelas do schema `public` por HTTP. O sistema não usa essa API.
+- **Backup:** o workflow `Backup do banco` roda toda segunda-feira e guarda um dump criptografado por 90 dias. Ele precisa dos segredos `SUPABASE_DB_URL` e `BACKUP_PASSPHRASE` no GitHub.
+
 ## Variáveis de ambiente
 
 Veja `.env.example`. As principais:

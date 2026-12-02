@@ -1,0 +1,39 @@
+# Backup semanal do banco de produção (Supabase). O plano grátis não tem backup automático.
+# O arquivo é criptografado (AES-256) antes de ser guardado como artefato do GitHub.
+# Também mantém o projeto do Supabase ativo (o plano grátis pausa após 7 dias sem uso).
+#
+# Segredos do repositório: SUPABASE_DB_URL (URI do Session pooler) e BACKUP_PASSPHRASE.
+# Restaurar: gpg -d backup.sql.gz.gpg | gunzip | psql "<URL do banco>"
+name: Backup do banco
+
+on:
+  schedule:
+    - cron: "0 9 * * 1" # segunda-feira, 06:00 em Brasília
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Exportar e criptografar
+        env:
+          PGURL: ${{ secrets.SUPABASE_DB_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          test -n "$PGURL" && test -n "$BACKUP_PASSPHRASE"
+          docker run --rm -e PGURL postgres:17-alpine \
+            sh -c 'pg_dump --no-owner --no-privileges --schema=public "$PGURL"' | gzip > backup.sql.gz
+          test "$(gzip -cd backup.sql.gz | head -c 100 | wc -c)" -gt 0
+          gpg --batch --yes --pinentry-mode loopback --passphrase "$BACKUP_PASSPHRASE" \
+            --symmetric --cipher-algo AES256 -o backup.sql.gz.gpg backup.sql.gz
+          rm backup.sql.gz
+      - name: Guardar por 90 dias
+        uses: actions/upload-artifact@v4
+        with:
+          name: backup-${{ github.run_number }}
+          path: backup.sql.gz.gpg
+          retention-days: 90

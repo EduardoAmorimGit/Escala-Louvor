@@ -1,5 +1,9 @@
+import { toast } from 'sonner'
+
 const BASE_URL = import.meta.env.VITE_API_URL ?? ''
 const TOKEN_KEY = 'escala.token'
+const WAKE_TOAST = 'servidor-acordando'
+const WAKE_MESSAGE = 'Acordando o servidor… o primeiro acesso pode levar até 1 minuto.'
 
 export class ApiError extends Error {
   status: number
@@ -30,6 +34,8 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   if (body !== undefined) headers['Content-Type'] = 'application/json'
 
   let response: Response
+  // Em produção o servidor dorme sem uso: se a resposta demorar, avisa em vez de parecer travado.
+  const slow = BASE_URL ? setTimeout(() => toast.loading(WAKE_MESSAGE, { id: WAKE_TOAST }), 4000) : undefined
   try {
     response = await fetch(`${BASE_URL}${path}`, {
       method,
@@ -37,7 +43,10 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
       body: body === undefined ? undefined : JSON.stringify(body),
     })
   } catch {
-    throw new ApiError(0, 'Não foi possível conectar ao servidor. Verifique se o back-end está em execução.')
+    throw new ApiError(0, 'Não foi possível conectar ao servidor. Verifique sua internet e tente novamente.')
+  } finally {
+    clearTimeout(slow)
+    toast.dismiss(WAKE_TOAST)
   }
 
   if (response.status === 401 && token) {
