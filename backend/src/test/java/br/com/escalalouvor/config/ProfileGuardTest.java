@@ -26,6 +26,20 @@ class ProfileGuardTest {
     void perfilConhecidoSobe() {
         MockEnvironment env = new MockEnvironment();
         env.setActiveProfiles("prod");
+        ProfileGuard.REQUIRED_IN_PROD.keySet().forEach(key -> env.setProperty(key, "valor"));
         assertThatCode(() -> ProfileGuard.check(env)).doesNotThrowAnyException();
+    }
+
+    @Test
+    void producaoListaVariaveisQueFaltam() {
+        MockEnvironment env = new MockEnvironment();
+        env.setActiveProfiles("prod");
+        env.setProperty("spring.datasource.url", "${DB_URL}");
+        env.setProperty("spring.datasource.username", "escala");
+        assertThatThrownBy(() -> ProfileGuard.check(env))
+                .hasMessageContaining("DB_URL")
+                .hasMessageContaining("DB_PASSWORD")
+                .hasMessageContaining("JWT_SECRET")
+                .hasMessageNotContaining("DB_USERNAME");
     }
 }
