@@ -34,7 +34,7 @@ Execute os passos nesta ordem.
    docker compose up -d
    ```
 
-3. **Inicie o back-end** (porta `8080`). O Flyway cria as tabelas automaticamente:
+3. **Inicie o back-end** (porta `8080`). O Flyway cria as tabelas automaticamente. O `spring-boot:run` ativa o perfil `dev`:
 
    ```bash
    cd backend
@@ -95,6 +95,18 @@ docker compose down -v && docker compose up -d
 
 Em produção, defina `ADMIN_NAME`, `ADMIN_EMAIL` e `ADMIN_PASSWORD` (mínimo de 8 caracteres). Na inicialização, a conta é criada somente se o e-mail ainda não existir; uma conta existente nunca é alterada. O cadastro por convite (`/convite/{código}`) sempre cria usuários com perfil **MUSICIAN**.
 
+Depois do primeiro login, **remova `ADMIN_PASSWORD` do ambiente** e troque a senha pelo botão de chave, ao lado de **Sair**. Enquanto a variável existir, a aplicação registra um aviso a cada inicialização.
+
+## Produção
+
+A aplicação só sobe com um perfil explícito: `dev`, `test` ou `prod`. Um deploy que esquece o perfil falha na hora, em vez de rodar com padrões de desenvolvimento.
+
+- Defina `SPRING_PROFILES_ACTIVE=prod`.
+- Defina `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET` (no mínimo 32 caracteres aleatórios) e `CORS_ALLOWED_ORIGINS`. No perfil `prod` nenhuma delas tem valor padrão: se faltar uma, a aplicação não inicia.
+- `DEMO_DATA_ENABLED` é recusado fora do perfil `dev`.
+- Atrás do proxy, o IP real e o HTTPS vêm de `X-Forwarded-For` e `X-Forwarded-Proto`. Eles só são aceitos de proxies confiáveis, que por padrão são o loopback e as redes privadas. Se o proxy usar outro endereço, ajuste `SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES` (expressão regular). Sem isso, o limite de tentativas enxerga um único IP para todos.
+- O build do front-end (`npm run build`) já inclui a Content-Security-Policy. O servidor que publicar o front-end deve enviar também `Strict-Transport-Security`, `X-Frame-Options: DENY` e `X-Content-Type-Options: nosniff`.
+
 ## Variáveis de ambiente
 
 Veja `.env.example`. As principais:
@@ -102,11 +114,13 @@ Veja `.env.example`. As principais:
 | Variável                | Descrição |
 | ----------------------- | --------- |
 | `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | Conexão com o PostgreSQL |
-| `JWT_SECRET`            | Chave de assinatura dos tokens (mínimo de 32 caracteres). Obrigatória com o perfil `prod` |
+| `SPRING_PROFILES_ACTIVE` | `prod` em produção (o `spring-boot:run` usa `dev`) |
+| `JWT_SECRET`            | Chave de assinatura dos tokens (mínimo de 32 caracteres). Obrigatória fora de `dev`/`test` |
 | `JWT_ACCESS_TTL`        | Validade do login (padrão `12h`) |
 | `ADMIN_*`               | Primeira conta administrativa |
 | `DEMO_DATA_ENABLED`     | Cria dados fictícios (somente desenvolvimento) |
-| `AUTH_RATE_LIMIT`, `AUTH_RATE_WINDOW` | Tentativas de login, cadastro e convite por IP (padrão 10 por minuto) |
+| `AUTH_RATE_LIMIT`, `AUTH_RATE_WINDOW` | Tentativas de login, cadastro, convite e senha por IP (padrão 10 por minuto) |
+| `LOGIN_MAX_FAILURES`, `LOGIN_LOCK_DURATION` | Senhas erradas seguidas por e-mail antes do bloqueio temporário (padrão 5 e `15m`) |
 | `CORS_ALLOWED_ORIGINS`  | Origens do front-end permitidas, separadas por vírgula |
 
 ## Testes
@@ -128,7 +142,14 @@ Os testes de integração sobem um PostgreSQL descartável com Testcontainers, p
 
 - Senhas com BCrypt e login por JWT; perfis ADMIN e MUSICIAN com rotas separadas.
 - Toda requisição confere se a conta ainda existe e está ativa: desativar um músico encerra o acesso na hora.
-- Login, cadastro e consulta de convite têm limite de tentativas por IP. Atrás de um proxy reverso, configure-o para repassar o IP real do cliente.
+- Login, cadastro, consulta de convite, nova senha e troca de senha têm limite de tentativas por IP.
+- Cinco senhas erradas seguidas bloqueiam o e-mail por 15 minutos, mesmo que venham de IPs diferentes.
+- Senhas com no mínimo 8 caracteres. Trocar a senha encerra os outros logins abertos; trocar o e-mail exige a senha atual.
+- O link de nova senha leva o código depois do `#`. Assim o código nunca chega a servidores nem a logs de acesso.
+- A API envia HSTS (com HTTPS), CSP, `Referrer-Policy: no-referrer`, `X-Frame-Options` e `nosniff`, e nunca devolve mensagens internas de erro.
+- Eventos de segurança (logins, falhas, bloqueios, senhas, contas e convites) ficam no logger `SECURITY_AUDIT`, com o IP de origem e sem senhas ou códigos.
+- O PostgreSQL do Docker Compose só aceita conexões desta máquina (`127.0.0.1`).
+- O Dependabot (`.github/dependabot.yml`) avisa sobre atualizações e correções de segurança das dependências.
 
 ## Regras principais
 

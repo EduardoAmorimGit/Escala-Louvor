@@ -7,6 +7,8 @@ public final class Passwords {
     /** Limite do BCrypt: senhas acima de 72 bytes não podem ser usadas. */
     public static final int MAX_BYTES = 72;
 
+    public static final int MIN_LENGTH = 8;
+
     private Passwords() {
     }
 
@@ -15,8 +17,8 @@ public final class Passwords {
     }
 
     public static void validateNew(String password) {
-        if (password == null || password.length() < 6) {
-            throw ApiException.badRequest("A senha deve ter pelo menos 6 caracteres.");
+        if (password == null || password.length() < MIN_LENGTH) {
+            throw ApiException.badRequest("A senha deve ter pelo menos " + MIN_LENGTH + " caracteres.");
         }
         if (tooLong(password)) {
             throw ApiException.badRequest("A senha é longa demais. Use até 72 caracteres sem acentos.");

@@ -1,5 +1,5 @@
 import {
-  CalendarCheck2, CalendarDays, ClipboardList, Guitar, LayoutDashboard, LogOut, Menu, Music4, Sparkles, UserRound, Users, X, type LucideIcon,
+  CalendarCheck2, CalendarDays, ClipboardList, Guitar, KeyRound, LayoutDashboard, LogOut, Menu, Music4, Sparkles, UserRound, Users, X, type LucideIcon,
 } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useState } from 'react'
@@ -8,7 +8,8 @@ import { useAuth } from '../auth/AuthContext'
 import { useBand } from '../auth/BandContext'
 import { BrandMark } from '../components/BrandMark'
 import { EASE } from '../components/motion'
-import { cx } from '../components/ui'
+import { ChangePasswordForm } from '../components/ChangePasswordForm'
+import { cx, Modal } from '../components/ui'
 
 interface NavItem {
   to: string
@@ -76,6 +77,7 @@ function Brand() {
 export function AppLayout() {
   const { user, logout } = useAuth()
   const [open, setOpen] = useState(false)
+  const [passwordOpen, setPasswordOpen] = useState(false)
   const location = useLocation()
   const outlet = useOutlet()
   const nav = user?.role === 'ADMIN' ? ADMIN_NAV : MUSICIAN_NAV
@@ -128,6 +130,11 @@ export function AppLayout() {
             <p className="truncate text-sm font-semibold text-white">{user?.fullName}</p>
             <p className="truncate text-xs text-navy-100/50">{user?.role === 'ADMIN' ? 'Líder de louvor' : 'Músico'}</p>
           </div>
+          {user?.role === 'ADMIN' && (
+            <button onClick={() => setPasswordOpen(true)} className="rounded-lg p-2 text-navy-100/60 transition-colors hover:bg-white/10 hover:text-white" aria-label="Alterar senha" title="Alterar senha">
+              <KeyRound className="size-4" />
+            </button>
+          )}
           <button onClick={logout} className="rounded-lg p-2 text-navy-100/60 transition-colors hover:bg-white/10 hover:text-white" aria-label="Sair" title="Sair">
             <LogOut className="size-4" />
           </button>
@@ -182,6 +189,9 @@ export function AppLayout() {
           </AnimatePresence>
         </main>
       </div>
+      <Modal open={passwordOpen} onClose={() => setPasswordOpen(false)} title="Alterar minha senha">
+        <ChangePasswordForm onDone={() => setPasswordOpen(false)} />
+      </Modal>
     </div>
   )
 }

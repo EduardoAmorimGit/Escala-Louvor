@@ -2,6 +2,7 @@ package br.com.escalalouvor.auth;
 
 import br.com.escalalouvor.common.ApiException;
 import br.com.escalalouvor.common.Passwords;
+import br.com.escalalouvor.security.SecurityEvents;
 import br.com.escalalouvor.user.Role;
 import br.com.escalalouvor.user.User;
 import br.com.escalalouvor.user.UserRepository;
@@ -63,6 +64,7 @@ public class PasswordResetService {
         String token = Base64.getUrlEncoder().withoutPadding().encodeToString(raw);
         Instant expiresAt = now.plus(ttl);
         tokens.save(new PasswordResetToken(user, hash(token), expiresAt, users.getReferenceById(leaderId)));
+        SecurityEvents.info("reset_link_issued", "userId={} by={}", user.getId(), leaderId);
         return new IssuedLink(token, expiresAt);
     }
 
@@ -84,6 +86,7 @@ public class PasswordResetService {
         Instant now = clock.instant();
         link.markUsed(now);
         tokens.voidOpenTokens(user.getId(), now);
+        SecurityEvents.info("reset_used", "userId={}", user.getId());
     }
 
     private PasswordResetToken usable(String token) {
@@ -92,7 +95,10 @@ public class PasswordResetService {
         }
         return tokens.findByTokenHash(hash(token))
                 .filter(t -> t.isUsable(clock.instant()))
-                .orElseThrow(() -> ApiException.badRequest(INVALID));
+                .orElseThrow(() -> {
+                    SecurityEvents.warn("reset_invalid", "");
+                    return ApiException.badRequest(INVALID);
+                });
     }
 
     static String hash(String token) {

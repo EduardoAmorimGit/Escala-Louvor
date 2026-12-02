@@ -1,6 +1,6 @@
 import { CheckCircle2, KeyRound, LinkIcon } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { api, errorMessage } from '../../api/client'
 import { Button, Field, Input, Spinner } from '../../components/ui'
 import { AuthShell } from './AuthShell'
@@ -9,7 +9,8 @@ type State = { status: 'loading' } | { status: 'valid'; firstName: string } | { 
 
 /** Página aberta pelo link de nova senha enviado pelo líder de louvor. */
 export default function ResetPassword() {
-  const { token } = useParams()
+  // O código fica depois do # do link: o navegador nunca o envia a servidores nem a logs.
+  const token = decodeURIComponent(useLocation().hash.slice(1))
   const [state, setState] = useState<State>({ status: 'loading' })
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
@@ -19,7 +20,7 @@ export default function ResetPassword() {
 
   useEffect(() => {
     api
-      .get<{ firstName: string }>(`/api/public/password-reset/${encodeURIComponent(token ?? '')}`)
+      .post<{ firstName: string }>('/api/public/password-reset/preview', { token })
       .then((r) => setState({ status: 'valid', firstName: r.firstName }))
       .catch((e) => setState({ status: 'invalid', message: errorMessage(e) }))
   }, [token])
@@ -28,13 +29,13 @@ export default function ResetPassword() {
     e.preventDefault()
     setError(null)
     const errs: Record<string, string> = {}
-    if (password.length < 6) errs.password = 'A senha deve ter pelo menos 6 caracteres.'
+    if (password.length < 8) errs.password = 'A senha deve ter pelo menos 8 caracteres.'
     if (password !== confirm) errs.confirm = 'As senhas não conferem.'
     setErrors(errs)
     if (Object.keys(errs).length) return
     setSaving(true)
     try {
-      await api.post(`/api/public/password-reset/${encodeURIComponent(token ?? '')}`, { password })
+      await api.post('/api/public/password-reset', { token, password })
       setState({ status: 'done' })
     } catch (err) {
       setError(errorMessage(err))

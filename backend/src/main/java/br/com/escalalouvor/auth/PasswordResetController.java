@@ -1,11 +1,11 @@
 package br.com.escalalouvor.auth;
 
+import br.com.escalalouvor.common.Passwords;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import org.springframework.http.HttpStatus;
-import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -21,8 +21,13 @@ public class PasswordResetController {
     public record ResetPreview(String firstName) {
     }
 
+    /** O código vai no corpo, nunca no caminho: assim não aparece em logs de acesso de proxies. */
+    public record TokenRequest(@NotBlank(message = "Link inválido.") @Size(max = 100) String token) {
+    }
+
     public record ResetRequest(
-            @NotBlank(message = "Informe a nova senha.") @Size(min = 6, max = 72, message = "A senha deve ter entre 6 e 72 caracteres.") String password) {
+            @NotBlank(message = "Link inválido.") @Size(max = 100) String token,
+            @NotBlank(message = "Informe a nova senha.") @Size(min = Passwords.MIN_LENGTH, max = 72, message = "A senha deve ter entre 8 e 72 caracteres.") String password) {
     }
 
     private final PasswordResetService service;
@@ -40,14 +45,14 @@ public class PasswordResetController {
         return new ResetLinkResponse(link.token(), link.expiresAt());
     }
 
-    @GetMapping("/api/public/password-reset/{token}")
-    ResetPreview preview(@PathVariable String token) {
-        return new ResetPreview(service.preview(token));
+    @PostMapping("/api/public/password-reset/preview")
+    ResetPreview preview(@Valid @RequestBody TokenRequest request) {
+        return new ResetPreview(service.preview(request.token()));
     }
 
-    @PostMapping("/api/public/password-reset/{token}")
+    @PostMapping("/api/public/password-reset")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void reset(@PathVariable String token, @Valid @RequestBody ResetRequest request) {
-        service.reset(token, request.password());
+    void reset(@Valid @RequestBody ResetRequest request) {
+        service.reset(request.token(), request.password());
     }
 }

@@ -9,6 +9,7 @@ interface AuthState {
   register: (data: RegisterData) => Promise<AuthUser>
   logout: () => void
   refresh: () => Promise<void>
+  changePassword: (currentPassword: string, newPassword: string) => Promise<void>
 }
 
 export interface RegisterData {
@@ -62,6 +63,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       register: async (data) => accept(await api.post<AuthResponse>('/api/auth/register', data)),
       logout,
       refresh,
+      // A troca derruba os logins antigos; o token novo mantém esta sessão.
+      changePassword: async (currentPassword, newPassword) => {
+        accept(await api.put<AuthResponse>('/api/auth/password', { currentPassword, newPassword }))
+      },
     }),
     [user, loading, logout, refresh],
   )

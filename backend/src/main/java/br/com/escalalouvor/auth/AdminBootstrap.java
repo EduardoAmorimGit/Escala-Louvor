@@ -51,6 +51,10 @@ public class AdminBootstrap implements ApplicationRunner {
         }
         User existing = users.findByEmailIgnoreCase(email.trim()).orElse(null);
         if (existing != null) {
+            if (existing.isAdmin() && password != null && !password.isBlank()) {
+                log.warn("A conta administrativa já existe: remova ADMIN_PASSWORD do ambiente. "
+                        + "O líder troca a própria senha pelo sistema.");
+            }
             if (!existing.isAdmin()) {
                 log.error("ADMIN_EMAIL ({}) pertence a uma conta de músico. Nenhum administrador foi criado; "
                         + "defina outro e-mail em ADMIN_EMAIL.", email.trim());
