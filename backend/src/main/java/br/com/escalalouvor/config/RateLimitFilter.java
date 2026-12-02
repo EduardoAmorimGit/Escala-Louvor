@@ -75,6 +75,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
             forgetIdleClients(cutoff);
         }
         if (!allowed) {
+            br.com.escalalouvor.security.SecurityEvents.warn("rate_limited", "path={}", request.getRequestURI());
             response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
             response.setContentType(MediaType.APPLICATION_JSON_VALUE);
             response.setCharacterEncoding("UTF-8");

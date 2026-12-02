@@ -197,6 +197,19 @@ class SecurityIT extends IntegrationTest {
     }
 
     @Test
+    void variasSenhasErradasBloqueiamOEmailMesmoComASenhaCerta() throws Exception {
+        User musician = musician("Forca Bruta", false, List.of());
+        String errada = "{\"email\":\"%s\",\"password\":\"errada000\"}".formatted(musician.getEmail());
+        for (int i = 0; i < 5; i++) {
+            mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content(errada))
+                    .andExpect(status().isUnauthorized());
+        }
+        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"%s\",\"password\":\"senha123\"}".formatted(musician.getEmail())))
+                .andExpect(status().isTooManyRequests());
+    }
+
+    @Test
     void corpoVazioNaoDesativaMusico() throws Exception {
         User musician = musician("Corpo Vazio", false, List.of());
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders

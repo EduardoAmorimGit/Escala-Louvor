@@ -78,6 +78,7 @@ public class MusicianService {
         User user = profile.getUser();
         applyCommon(profile, request.fullName(), request.email(), request.phone(), request.instrumentIds());
         if (request.active() != null) {
+            logActiveChange(user, request.active());
             user.setActive(request.active());
         }
         return MusicianResponse.of(profile);
@@ -86,6 +87,7 @@ public class MusicianService {
     @Transactional
     public MusicianResponse setActive(Long userId, boolean active) {
         MusicianProfile profile = profile(userId);
+        logActiveChange(profile.getUser(), active);
         profile.getUser().setActive(active);
         return MusicianResponse.of(profile);
     }
@@ -112,10 +114,19 @@ public class MusicianService {
         if (users.existsByEmailIgnoreCaseAndIdNot(normalized, user.getId())) {
             throw ApiException.conflict("Já existe uma conta com esse e-mail.");
         }
+        if (!normalized.equals(user.getEmail())) {
+            br.com.escalalouvor.security.SecurityEvents.info("email_changed", "userId={}", user.getId());
+        }
         user.setFullName(fullName.trim());
         user.setEmail(normalized);
         profile.setPhone(blankToNull(phone));
         profile.replaceInstruments(instrumentService.resolve(instrumentIds, profile.getInstruments()));
+    }
+
+    private static void logActiveChange(User user, boolean active) {
+        if (user.isActive() != active) {
+            br.com.escalalouvor.security.SecurityEvents.info("account_active", "userId={} active={}", user.getId(), active);
+        }
     }
 
     private MusicianProfile profile(Long userId) {
