@@ -28,13 +28,19 @@ public class RateLimitFilter extends OncePerRequestFilter {
     private final Duration window;
     private final Clock clock;
     private final ObjectMapper objectMapper;
+    private final int maxTrackedClients;
     private final Map<String, Deque<Long>> hits = new ConcurrentHashMap<>();
 
     public RateLimitFilter(int maxRequests, Duration window, Clock clock, ObjectMapper objectMapper) {
+        this(maxRequests, window, clock, objectMapper, 10_000);
+    }
+
+    RateLimitFilter(int maxRequests, Duration window, Clock clock, ObjectMapper objectMapper, int maxTrackedClients) {
         this.maxRequests = maxRequests;
         this.window = window;
         this.clock = clock;
         this.objectMapper = objectMapper;
+        this.maxTrackedClients = maxTrackedClients;
     }
 
     @Override
@@ -63,8 +69,8 @@ public class RateLimitFilter extends OncePerRequestFilter {
                 times.addLast(now);
             }
         }
-        if (hits.size() > 10_000) {
-            hits.entrySet().removeIf(e -> e.getValue().isEmpty());
+        if (hits.size() > maxTrackedClients) {
+            forgetIdleClients(cutoff);
         }
         if (!allowed) {
             response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
@@ -76,5 +82,20 @@ public class RateLimitFilter extends OncePerRequestFilter {
             return;
         }
         chain.doFilter(request, response);
+    }
+
+    /** Esquece IPs sem tentativa dentro da janela: muitos IPs diferentes não esgotam a memória. */
+    private void forgetIdleClients(long cutoff) {
+        hits.entrySet().removeIf(entry -> {
+            Deque<Long> times = entry.getValue();
+            synchronized (times) {
+                Long last = times.peekLast();
+                return last == null || last < cutoff;
+            }
+        });
+    }
+
+    int trackedClients() {
+        return hits.size();
     }
 }
