@@ -30,7 +30,9 @@ class ForwardedHeadersIT {
                 .header("Content-Type", "application/json")
                 .header("X-Forwarded-For", clientIp)
                 .header("X-Forwarded-Proto", "https")
-                .POST(HttpRequest.BodyPublishers.ofString("{\"email\":\"ninguem@teste.local\",\"password\":\"errada123\"}"))
+                // E-mail diferente a cada chamada: aqui só interessa o limite por IP, não o bloqueio por e-mail.
+                .POST(HttpRequest.BodyPublishers.ofString("{\"email\":\"%s@teste.local\",\"password\":\"errada123\"}"
+                        .formatted(java.util.UUID.randomUUID())))
                 .build();
         return http.send(request, HttpResponse.BodyHandlers.ofString());
     }
@@ -42,6 +44,17 @@ class ForwardedHeadersIT {
         assertThat(login("203.0.113.10").statusCode()).isEqualTo(429);
         // Outro cliente atrás do mesmo proxy não é bloqueado.
         assertThat(login("203.0.113.20").statusCode()).isEqualTo(401);
+    }
+
+    @Test
+    void ipDaCloudflareNoMeioDaCadeiaNaoViraOCliente() throws Exception {
+        // Como chega no Render: cliente, depois o IP da borda da Cloudflare.
+        assertThat(login("203.0.113.50, 104.23.211.110").statusCode()).isEqualTo(401);
+        // Valor forjado pelo cliente no início da cadeia não muda quem ele é.
+        assertThat(login("198.51.100.1, 203.0.113.50, 104.23.209.53").statusCode()).isEqualTo(401);
+        assertThat(login("203.0.113.50, 162.158.1.1").statusCode()).isEqualTo(429);
+        // Outro usuário atrás da mesma borda da Cloudflare segue livre.
+        assertThat(login("203.0.113.51, 104.23.211.110").statusCode()).isEqualTo(401);
     }
 
     @Test
