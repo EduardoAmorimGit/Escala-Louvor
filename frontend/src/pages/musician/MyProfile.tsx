@@ -51,7 +51,7 @@ export default function MyProfile() {
 
   const changePassword = async (e: FormEvent) => {
     e.preventDefault()
-    if (pwd.newPassword.length < 6) return toast.error('A nova senha deve ter pelo menos 6 caracteres.')
+    if (pwd.newPassword.length < 8) return toast.error('A nova senha deve ter pelo menos 8 caracteres.')
     if (pwd.newPassword !== pwd.confirm) return toast.error('As senhas não conferem.')
     setPwdSaving(true)
     try {

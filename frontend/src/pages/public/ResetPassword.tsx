@@ -28,7 +28,7 @@ export default function ResetPassword() {
     e.preventDefault()
     setError(null)
     const errs: Record<string, string> = {}
-    if (password.length < 6) errs.password = 'A senha deve ter pelo menos 6 caracteres.'
+    if (password.length < 8) errs.password = 'A senha deve ter pelo menos 8 caracteres.'
     if (password !== confirm) errs.confirm = 'As senhas não conferem.'
     setErrors(errs)
     if (Object.keys(errs).length) return

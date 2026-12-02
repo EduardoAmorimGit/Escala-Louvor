@@ -47,6 +47,17 @@ class SecurityIT extends IntegrationTest {
     }
 
     @Test
+    void cadastroRecusaSenhaComMenosDeOitoCaracteres() throws Exception {
+        String code = band().getInviteCode();
+        bandService.setInviteActive(true);
+        String body = """
+                {"fullName":"Curta","email":"%s","password":"1234567","inviteCode":"%s"}
+                """.formatted(unique("curta"), code);
+        mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void musicoNaoAcessaRotasAdministrativas() throws Exception {
         User musician = musician("Sem Acesso", false, List.of());
         mvc.perform(get("/api/admin/musicians").header("Authorization", bearer(musician)))

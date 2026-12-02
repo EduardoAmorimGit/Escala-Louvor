@@ -1,5 +1,6 @@
 package br.com.escalalouvor.user;
 
+import br.com.escalalouvor.common.Passwords;
 import br.com.escalalouvor.instrument.InstrumentDtos.InstrumentRef;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -52,6 +53,6 @@ public final class MusicianDtos {
 
     public record PasswordChangeRequest(
             @NotBlank(message = "Informe a senha atual.") String currentPassword,
-            @NotBlank(message = "Informe a nova senha.") @Size(min = 6, max = 72, message = "A senha deve ter entre 6 e 72 caracteres.") String newPassword) {
+            @NotBlank(message = "Informe a nova senha.") @Size(min = Passwords.MIN_LENGTH, max = 72, message = "A senha deve ter entre 8 e 72 caracteres.") String newPassword) {
     }
 }
