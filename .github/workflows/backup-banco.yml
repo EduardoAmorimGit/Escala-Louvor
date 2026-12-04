@@ -32,7 +32,7 @@ jobs:
             --symmetric --cipher-algo AES256 -o backup.sql.gz.gpg backup.sql.gz
           rm backup.sql.gz
       - name: Guardar por 90 dias
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: backup-${{ github.run_number }}
           path: backup.sql.gz.gpg
