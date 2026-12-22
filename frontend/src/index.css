@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Telas baixas (notebook com zoom, janela pequena): menu lateral mais compacto. */
+@custom-variant short (@media (max-height: 760px));
+
 @theme {
   --font-sans: "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, sans-serif;
   --font-display: "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, sans-serif;
@@ -109,3 +112,19 @@
 .stagger > *:nth-child(19) { animation-delay: 630ms; }
 .stagger > *:nth-child(20) { animation-delay: 665ms; }
 .stagger > *:nth-child(n+21) { animation-delay: 700ms; }
+
+/* Barra de rolagem fina e escura no menu lateral. */
+@utility scrollbar-dark {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(255 255 255 / 0.18) transparent;
+  &::-webkit-scrollbar {
+    width: 6px;
+  }
+  &::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  &::-webkit-scrollbar-thumb {
+    background: rgb(255 255 255 / 0.18);
+    border-radius: 9999px;
+  }
+}
