@@ -19,7 +19,9 @@ import MusicianDashboard from './pages/musician/MusicianDashboard'
 import MyAvailability from './pages/musician/MyAvailability'
 import MyProfile from './pages/musician/MyProfile'
 import MyScale from './pages/musician/MyScale'
+import { InviteLoggedIn } from './pages/public/InviteLoggedIn'
 import Login from './pages/public/Login'
+import NotFound from './pages/public/NotFound'
 import Register from './pages/public/Register'
 import ResetPassword from './pages/public/ResetPassword'
 import ServiceDetailPage from './pages/ServiceDetailPage'
@@ -43,6 +45,14 @@ function PublicOnly({ children }: { children: ReactNode }) {
   return <>{children}</>
 }
 
+/** Convite: quem já está conectado escolhe entre ir ao painel ou sair e usar o convite. */
+function InviteRoute() {
+  const { user, loading, logout } = useAuth()
+  if (loading) return <Spinner />
+  if (user) return <InviteLoggedIn user={user} home={home(user.role)} onLogout={logout} />
+  return <Register />
+}
+
 function RootRedirect() {
   const { user, loading } = useAuth()
   if (loading) return <Spinner />
@@ -64,7 +74,7 @@ export default function App() {
           <Route path="/" element={<RootRedirect />} />
           <Route path="/login" element={<PublicOnly><Login /></PublicOnly>} />
           <Route path="/cadastro" element={<PublicOnly><Register /></PublicOnly>} />
-          <Route path="/convite/:code" element={<PublicOnly><Register /></PublicOnly>} />
+          <Route path="/convite/:code" element={<InviteRoute />} />
           <Route path="/redefinir-senha" element={<ResetPassword />} />
 
           <Route path="/app" element={<RequireRole role="MUSICIAN"><AppLayout /></RequireRole>}>
@@ -88,7 +98,7 @@ export default function App() {
             <Route path="repertorios" element={<RedirectWithQuery to="/admin/escalas" />} />
           </Route>
 
-          <Route path="*" element={<RootRedirect />} />
+          <Route path="*" element={<NotFound />} />
         </Routes>
       </BrowserRouter>
       <Toaster richColors position="top-right" closeButton toastOptions={{ style: { fontFamily: 'var(--font-sans)', borderRadius: '14px' } }} />

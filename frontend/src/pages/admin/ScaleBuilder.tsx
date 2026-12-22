@@ -10,6 +10,7 @@ import { MonthEmpty, MonthPicker, ScaleBadge } from '../../components/shared'
 import { Badge, Button, Card, CardHeader, EmptyState, ErrorState, Modal, PageHeader, Spinner, Tabs, cx } from '../../components/ui'
 import { serviceTitle, plural } from '../../lib/format'
 import { useApi } from '../../lib/useApi'
+import { scalePending, type RepertoireSummary, type ScalePending } from '../../lib/scalePending'
 import { useMonthParam } from '../../lib/useMonthParam'
 import { RepertoireEditor } from './Repertoire'
 
@@ -35,6 +36,9 @@ export default function ScaleBuilder() {
   const [scaleVersion, setScaleVersion] = useState(0)
   const [teamDirty, setTeamDirty] = useState(false)
   const [songsDirty, setSongsDirty] = useState(false)
+  const [songsSummary, setSongsSummary] = useState<RepertoireSummary | null>(null)
+  // Integrantes na tela (salvos ou não); null enquanto a escala carrega.
+  const [teamCount, setTeamCount] = useState<number | null>(null)
   const dirty = teamDirty || songsDirty
 
   const selected = services.find((s) => s.id === selectedId)
@@ -104,8 +108,8 @@ export default function ScaleBuilder() {
                       value={section}
                       onChange={setSection}
                       items={[
-                        { value: 'team', label: <span className="flex items-center gap-1.5"><Users className="size-4" /> Equipe ({selected.assignmentCount}){teamDirty && <span className="size-1.5 rounded-full bg-amber-500" title="Não salvo" />}</span> },
-                        { value: 'songs', label: <span className="flex items-center gap-1.5"><ListMusic className="size-4" /> Repertório ({selected.songCount}){songsDirty && <span className="size-1.5 rounded-full bg-amber-500" title="Não salvo" />}</span> },
+                        { value: 'team', label: <span className="flex items-center gap-1.5"><Users className="size-4" /> Equipe ({teamCount ?? selected.assignmentCount}){teamDirty && <span className="size-1.5 rounded-full bg-amber-500" title="Não salvo" />}</span> },
+                        { value: 'songs', label: <span className="flex items-center gap-1.5"><ListMusic className="size-4" /> Repertório ({songsSummary?.count ?? selected.songCount}){songsDirty && <span className="size-1.5 rounded-full bg-amber-500" title="Não salvo" />}</span> },
                       ]}
                     />
                   </div>
@@ -115,7 +119,9 @@ export default function ScaleBuilder() {
                 <motion.div key={`team-${selectedId}`} hidden={section !== 'team'} initial={false} animate={section === 'team' ? { opacity: 1, y: 0 } : { opacity: 0, y: 6 }} transition={{ duration: 0.2 }}>
                   <TeamEditor
                     serviceId={selectedId}
+                    repertoire={songsSummary}
                     onDirtyChange={setTeamDirty}
+                    onCountChange={setTeamCount}
                     onSaved={() => {
                       monthData.reload()
                       setScaleVersion((v) => v + 1)
@@ -124,7 +130,7 @@ export default function ScaleBuilder() {
                   />
                 </motion.div>
                 <motion.div key={`songs-${selectedId}`} hidden={section !== 'songs'} initial={false} animate={section === 'songs' ? { opacity: 1, y: 0 } : { opacity: 0, y: 6 }} transition={{ duration: 0.2 }}>
-                  <RepertoireEditor serviceId={selectedId} scaleVersion={scaleVersion} onSaved={monthData.reload} onDirtyChange={setSongsDirty} />
+                  <RepertoireEditor serviceId={selectedId} scaleVersion={scaleVersion} onSaved={monthData.reload} onDirtyChange={setSongsDirty} onSummaryChange={setSongsSummary} />
                 </motion.div>
               </Card>
             ) : (
@@ -137,16 +143,24 @@ export default function ScaleBuilder() {
   )
 }
 
-function TeamEditor({ serviceId, onSaved, onGoToSongs, onDirtyChange }: { serviceId: number; onSaved: () => void; onGoToSongs: () => void; onDirtyChange: (dirty: boolean) => void }) {
+function TeamEditor({ serviceId, repertoire, onSaved, onGoToSongs, onDirtyChange, onCountChange }: { serviceId: number; repertoire: RepertoireSummary | null; onSaved: () => void; onGoToSongs: () => void; onDirtyChange: (dirty: boolean) => void; onCountChange: (count: number | null) => void }) {
   const { data, setData, error, loading, reload } = useApi<ScaleData>(`/api/admin/services/${serviceId}/scale`)
   const instruments = useApi<Instrument[]>('/api/admin/instruments')
   const [slots, setSlots] = useState<Slot[]>([])
+  // A lista já reflete a escala carregada (evita mostrar 0 antes de preencher).
+  const [ready, setReady] = useState(false)
   const [saving, setSaving] = useState<ScaleStatus | null>(null)
   const [confirm, setConfirm] = useState<{ status: ScaleStatus; people: MusicianAvailability[] } | null>(null)
+  const [pending, setPending] = useState<ScalePending | null>(null)
 
   useEffect(() => {
-    if (data) setSlots(data.assignments.map((a) => ({ userId: a.userId, instrumentId: a.instrumentId })))
+    if (!data) return
+    setSlots(data.assignments.map((a) => ({ userId: a.userId, instrumentId: a.instrumentId })))
+    setReady(true)
   }, [data])
+
+  // Contador da aba "Equipe": muda na hora ao adicionar ou remover.
+  useEffect(() => onCountChange(ready ? slots.length : null), [ready, slots.length, onCountChange])
 
   const byId = useMemo(() => new Map(data?.candidates.map((c) => [c.id, c]) ?? []), [data])
   // Nomes também de quem já está na escala mas foi desativado (não aparece entre os candidatos).
@@ -184,6 +198,14 @@ function TeamEditor({ serviceId, onSaved, onGoToSongs, onDirtyChange }: { servic
 
   const request = (status: ScaleStatus) => {
     if (status === 'PUBLISHED' && slots.length === 0) return toast.error('Adicione pelo menos um integrante antes de publicar.')
+    // Pendências só avisam: o líder pode publicar mesmo assim.
+    const found = status === 'PUBLISHED' ? scalePending(functions, slots, repertoire) : null
+    if (found) setPending(found)
+    else proceed(status)
+  }
+
+  const proceed = (status: ScaleStatus) => {
+    setPending(null)
     const risky = [...new Set(slots.map((s) => s.userId))].map((id) => byId.get(id)!).filter((m) => m && m.status !== 'AVAILABLE')
     if (risky.length) setConfirm({ status, people: risky })
     else save(status)
@@ -274,6 +296,40 @@ function TeamEditor({ serviceId, onSaved, onGoToSongs, onDirtyChange }: { servic
         <Button variant="secondary" onClick={() => request('DRAFT')} loading={saving === 'DRAFT'}>{published ? 'Voltar para rascunho' : 'Salvar rascunho'}</Button>
         <Button variant="gold" onClick={() => request('PUBLISHED')} loading={saving === 'PUBLISHED'}><Send className="size-4" /> {published ? 'Salvar publicada' : 'Publicar escala'}</Button>
       </div>
+
+      <Modal
+        open={!!pending}
+        onClose={() => setPending(null)}
+        title="Escala incompleta"
+        footer={<><Button variant="secondary" onClick={() => setPending(null)}>Voltar e corrigir</Button><Button onClick={() => proceed('PUBLISHED')}>Publicar mesmo assim</Button></>}
+      >
+        <div className="flex gap-3">
+          <AlertTriangle className="mt-0.5 size-5 shrink-0 text-amber-600" />
+          <div className="min-w-0 space-y-3 text-sm text-slate-700">
+            <p>Esta escala tem pendências. Você pode corrigir agora ou publicar assim mesmo.</p>
+            {!!pending?.emptyFunctions.length && (
+              <div>
+                <p className="font-semibold text-navy-900">Funções sem ninguém</p>
+                <p>{pending.emptyFunctions.join(', ')}</p>
+              </div>
+            )}
+            {pending?.emptyRepertoire && (
+              <div>
+                <p className="font-semibold text-navy-900">Repertório vazio</p>
+                <p>Nenhuma música escolhida para este culto.</p>
+              </div>
+            )}
+            {!!pending?.withoutVocal.length && (
+              <div>
+                <p className="font-semibold text-navy-900">Músicas sem vocal</p>
+                <ul className="mt-1 space-y-1">
+                  {pending.withoutVocal.map((title, i) => <li key={i} className="rounded-lg bg-slate-50 px-3 py-1.5 break-words">{title}</li>)}
+                </ul>
+              </div>
+            )}
+          </div>
+        </div>
+      </Modal>
 
       <Modal
         open={!!confirm}

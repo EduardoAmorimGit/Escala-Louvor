@@ -1,12 +1,21 @@
+import { useEffect } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { nextMonth } from './format'
+import { hasInvalidYearMonth, parseYearMonth } from './monthParam'
 
 /** Mês selecionado guardado na URL (?ano=&mes=), padrão: próximo mês. */
 export function useMonthParam() {
   const [params, setParams] = useSearchParams()
-  const fallback = nextMonth()
-  const year = Number(params.get('ano')) || fallback.year
-  const month = Number(params.get('mes')) || fallback.month
+  const { year, month } = parseYearMonth(params.get('ano'), params.get('mes')) ?? nextMonth()
+  // Ano ou mês inválido na URL (ex.: mes=13): mostra o mês padrão e corrige a URL.
+  const invalid = hasInvalidYearMonth(params)
+  useEffect(() => {
+    if (!invalid) return
+    const next = new URLSearchParams(params)
+    next.set('ano', String(year))
+    next.set('mes', String(month))
+    setParams(next, { replace: true })
+  }, [invalid, params, setParams, year, month])
   const setMonth = (v: { year: number; month: number }) => {
     const next = new URLSearchParams(params)
     next.set('ano', String(v.year))
