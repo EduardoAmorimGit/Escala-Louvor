@@ -153,8 +153,9 @@ function BandSettings({ band, onChange }: { band: Band; onChange: (b: Band) => v
         </div>
       </Hero>
 
-      <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
-        <FadeIn delay={0.05}>
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+        {/* minmax(0, …) e min-w-0: o link de convite (sem quebra) não alarga a coluna. */}
+        <FadeIn delay={0.05} className="min-w-0">
           <Card className="overflow-hidden">
             <CardHeader
               title={<span className="flex items-center gap-2"><Link2 className="size-4 text-navy-600" /> Link de convite</span>}
@@ -191,7 +192,7 @@ function BandSettings({ band, onChange }: { band: Band; onChange: (b: Band) => v
           </Card>
         </FadeIn>
 
-        <FadeIn delay={0.12}>
+        <FadeIn delay={0.12} className="min-w-0">
           <Card>
             <CardHeader title="Nome da banda" description="Aparece no painel, no login e no convite." />
             <div className="p-5">
@@ -206,8 +207,8 @@ function BandSettings({ band, onChange }: { band: Band; onChange: (b: Band) => v
                   </motion.div>
                 ) : (
                   <motion.div key="view" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="flex items-center justify-between gap-3">
-                    <p className="text-lg font-extrabold text-navy-900">{band.name}</p>
-                    <Button variant="ghost" size="sm" onClick={() => setEditing(true)}><Pencil className="size-4" /> Editar</Button>
+                    <p className="min-w-0 text-lg font-extrabold break-words text-navy-900">{band.name}</p>
+                    <Button variant="ghost" size="sm" className="shrink-0" onClick={() => setEditing(true)}><Pencil className="size-4" /> Editar</Button>
                   </motion.div>
                 )}
               </AnimatePresence>
