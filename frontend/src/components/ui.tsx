@@ -321,10 +321,11 @@ export function Chip({ selected, onClick, children }: { selected: boolean; onCli
 }
 
 /** Abas com indicador que desliza entre as opções. */
-export function Tabs<T extends string>({ value, onChange, items }: { value: T; onChange: (v: T) => void; items: { value: T; label: ReactNode }[] }) {
+/** `wrap`: as abas quebram linha em vez de rolar para o lado quando não cabem. */
+export function Tabs<T extends string>({ value, onChange, items, wrap }: { value: T; onChange: (v: T) => void; items: { value: T; label: ReactNode }[]; wrap?: boolean }) {
   const id = useId()
   return (
-    <div className="flex gap-1 overflow-x-auto" role="tablist">
+    <div className={cx('flex gap-1', wrap ? 'flex-wrap' : 'overflow-x-auto')} role="tablist">
       {items.map((item) => {
         const active = item.value === value
         return (
