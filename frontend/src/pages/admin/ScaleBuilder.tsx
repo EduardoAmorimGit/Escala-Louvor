@@ -37,6 +37,8 @@ export default function ScaleBuilder() {
   const [teamDirty, setTeamDirty] = useState(false)
   const [songsDirty, setSongsDirty] = useState(false)
   const [songsSummary, setSongsSummary] = useState<RepertoireSummary | null>(null)
+  // Integrantes na tela (salvos ou não); null enquanto a escala carrega.
+  const [teamCount, setTeamCount] = useState<number | null>(null)
   const dirty = teamDirty || songsDirty
 
   const selected = services.find((s) => s.id === selectedId)
@@ -106,8 +108,8 @@ export default function ScaleBuilder() {
                       value={section}
                       onChange={setSection}
                       items={[
-                        { value: 'team', label: <span className="flex items-center gap-1.5"><Users className="size-4" /> Equipe ({selected.assignmentCount}){teamDirty && <span className="size-1.5 rounded-full bg-amber-500" title="Não salvo" />}</span> },
-                        { value: 'songs', label: <span className="flex items-center gap-1.5"><ListMusic className="size-4" /> Repertório ({selected.songCount}){songsDirty && <span className="size-1.5 rounded-full bg-amber-500" title="Não salvo" />}</span> },
+                        { value: 'team', label: <span className="flex items-center gap-1.5"><Users className="size-4" /> Equipe ({teamCount ?? selected.assignmentCount}){teamDirty && <span className="size-1.5 rounded-full bg-amber-500" title="Não salvo" />}</span> },
+                        { value: 'songs', label: <span className="flex items-center gap-1.5"><ListMusic className="size-4" /> Repertório ({songsSummary?.count ?? selected.songCount}){songsDirty && <span className="size-1.5 rounded-full bg-amber-500" title="Não salvo" />}</span> },
                       ]}
                     />
                   </div>
@@ -119,6 +121,7 @@ export default function ScaleBuilder() {
                     serviceId={selectedId}
                     repertoire={songsSummary}
                     onDirtyChange={setTeamDirty}
+                    onCountChange={setTeamCount}
                     onSaved={() => {
                       monthData.reload()
                       setScaleVersion((v) => v + 1)
@@ -140,17 +143,24 @@ export default function ScaleBuilder() {
   )
 }
 
-function TeamEditor({ serviceId, repertoire, onSaved, onGoToSongs, onDirtyChange }: { serviceId: number; repertoire: RepertoireSummary | null; onSaved: () => void; onGoToSongs: () => void; onDirtyChange: (dirty: boolean) => void }) {
+function TeamEditor({ serviceId, repertoire, onSaved, onGoToSongs, onDirtyChange, onCountChange }: { serviceId: number; repertoire: RepertoireSummary | null; onSaved: () => void; onGoToSongs: () => void; onDirtyChange: (dirty: boolean) => void; onCountChange: (count: number | null) => void }) {
   const { data, setData, error, loading, reload } = useApi<ScaleData>(`/api/admin/services/${serviceId}/scale`)
   const instruments = useApi<Instrument[]>('/api/admin/instruments')
   const [slots, setSlots] = useState<Slot[]>([])
+  // A lista já reflete a escala carregada (evita mostrar 0 antes de preencher).
+  const [ready, setReady] = useState(false)
   const [saving, setSaving] = useState<ScaleStatus | null>(null)
   const [confirm, setConfirm] = useState<{ status: ScaleStatus; people: MusicianAvailability[] } | null>(null)
   const [pending, setPending] = useState<ScalePending | null>(null)
 
   useEffect(() => {
-    if (data) setSlots(data.assignments.map((a) => ({ userId: a.userId, instrumentId: a.instrumentId })))
+    if (!data) return
+    setSlots(data.assignments.map((a) => ({ userId: a.userId, instrumentId: a.instrumentId })))
+    setReady(true)
   }, [data])
+
+  // Contador da aba "Equipe": muda na hora ao adicionar ou remover.
+  useEffect(() => onCountChange(ready ? slots.length : null), [ready, slots.length, onCountChange])
 
   const byId = useMemo(() => new Map(data?.candidates.map((c) => [c.id, c]) ?? []), [data])
   // Nomes também de quem já está na escala mas foi desativado (não aparece entre os candidatos).

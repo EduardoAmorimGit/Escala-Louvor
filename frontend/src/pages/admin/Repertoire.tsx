@@ -38,6 +38,8 @@ export function RepertoireEditor({ serviceId, scaleVersion, onSaved, onDirtyChan
   const [creating, setCreating] = useState(false)
   const [dirty, setDirty] = useState(false)
   const [openPicker, setOpenPicker] = useState<string | null>(null)
+  // A lista já foi preenchida com o repertório salvo (evita contar 0 antes disso).
+  const [ready, setReady] = useState(false)
 
   // Repertório salvo que já foi carregado na lista. A lista só é refeita quando o repertório salvo
   // muda (abrir o culto, salvar); recarregar o banco de músicas não apaga o que ainda não foi salvo.
@@ -62,6 +64,7 @@ export function RepertoireEditor({ serviceId, scaleVersion, onSaved, onDirtyChan
       }),
     )
     setDirty(false)
+    setReady(true)
   }, [repertoire.data, songs.data])
 
   useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange])
@@ -69,8 +72,7 @@ export function RepertoireEditor({ serviceId, scaleVersion, onSaved, onDirtyChan
   const songMap = useMemo(() => new Map(songs.data?.map((s) => [s.id, s]) ?? []), [songs.data])
 
   // Resumo da lista em edição: contador da aba e pendências ao publicar a escala.
-  const loaded = !!repertoire.data && !!songs.data
-  const summaryKey = loaded ? JSON.stringify([rows.length, rows.filter((r) => r.singers.length === 0).map((r) => songMap.get(r.songId)?.title ?? 'Música')]) : null
+  const summaryKey = ready ? JSON.stringify([rows.length, rows.filter((r) => r.singers.length === 0).map((r) => songMap.get(r.songId)?.title ?? 'Música')]) : null
   useEffect(() => {
     if (!summaryKey) return onSummaryChange?.(null)
     const [count, withoutVocal] = JSON.parse(summaryKey) as [number, string[]]
