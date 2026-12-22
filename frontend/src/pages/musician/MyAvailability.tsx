@@ -8,6 +8,7 @@ import type { MyMonthAvailability, OpenMonth } from '../../api/types'
 import { DateBlock } from '../../components/shared'
 import { Badge, Button, Card, EmptyState, ErrorState, PageHeader, Spinner, cx } from '../../components/ui'
 import { monthLabel, plural, shortDate, time } from '../../lib/format'
+import { hasInvalidYearMonth, parseYearMonth } from '../../lib/monthParam'
 import { useApi } from '../../lib/useApi'
 
 export default function MyAvailability() {
@@ -15,8 +16,18 @@ export default function MyAvailability() {
   const months = useApi<OpenMonth[]>('/api/me/availability/months')
   // Sem mês na URL, abre o primeiro mês com o período aberto.
   const defaultMonth = months.data?.find((m) => m.open) ?? months.data?.[0]
-  const year = Number(params.get('ano')) || defaultMonth?.year
-  const month = Number(params.get('mes')) || defaultMonth?.month
+  const fromUrl = parseYearMonth(params.get('ano'), params.get('mes'))
+  const year = fromUrl?.year ?? defaultMonth?.year
+  const month = fromUrl?.month ?? defaultMonth?.month
+  // Ano ou mês inválido na URL (ex.: mes=13): tira da URL e abre o mês padrão.
+  const invalid = hasInvalidYearMonth(params)
+  useEffect(() => {
+    if (!invalid) return
+    const next = new URLSearchParams(params)
+    next.delete('ano')
+    next.delete('mes')
+    setParams(next, { replace: true })
+  }, [invalid, params, setParams])
   const path = year && month ? `/api/me/availability/${year}/${month}` : null
   const { data, setData, error, loading, reload } = useApi<MyMonthAvailability>(path)
   const [selected, setSelected] = useState<Set<number>>(new Set())
