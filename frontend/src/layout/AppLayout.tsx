@@ -83,22 +83,26 @@ export function AppLayout() {
   const nav = user?.role === 'ADMIN' ? ADMIN_NAV : MUSICIAN_NAV
 
   useEffect(() => setOpen(false), [location.pathname])
+  // Com o menu rolado (tela baixa), o item da página atual continua visível.
+  useEffect(() => {
+    document.querySelectorAll('nav[aria-label="Navegação principal"] [aria-current="page"]').forEach((el) => el.scrollIntoView({ block: 'nearest' }))
+  }, [location.pathname])
 
   const sidebar = (layoutKey: string) => (
-    <div className="relative flex h-full flex-col overflow-hidden bg-navy-900 px-4 py-5">
+    <div className="relative flex h-full flex-col overflow-hidden bg-navy-900 px-4 py-5 short:py-3">
       <div aria-hidden className="pointer-events-none absolute -top-24 -right-24 size-64 rounded-full bg-gold-400/10 blur-3xl" />
       <div aria-hidden className="pointer-events-none absolute -bottom-32 -left-20 size-72 rounded-full bg-navy-500/20 blur-3xl" />
       <div className="relative px-2">
         <Brand />
       </div>
-      <nav className="relative mt-8 flex-1 space-y-6 overflow-y-auto" aria-label="Navegação principal">
+      <nav className="scrollbar-dark relative mt-8 min-h-0 flex-1 space-y-6 overflow-y-auto short:mt-4 short:space-y-3" aria-label="Navegação principal">
         {nav.map((group) => (
           <div key={group.section}>
-            <p className="mb-2 px-3 text-[11px] font-bold tracking-[0.14em] text-navy-100/35 uppercase">{group.section}</p>
+            <p className="mb-2 px-3 text-[11px] font-bold tracking-[0.14em] text-navy-100/35 uppercase short:mb-1">{group.section}</p>
             <ul className="space-y-0.5">
               {group.items.map((item) => (
                 <li key={item.to}>
-                  <NavLink to={item.to} end={item.end} className="group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold">
+                  <NavLink to={item.to} end={item.end} className="group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold short:py-1.5">
                     {({ isActive }) => (
                       <>
                         {isActive && (
@@ -121,7 +125,7 @@ export function AppLayout() {
           </div>
         ))}
       </nav>
-      <div className="relative mt-4 border-t border-white/10 pt-4">
+      <div className="relative mt-4 border-t border-white/10 pt-4 short:mt-2 short:pt-2">
         <div className="flex items-center gap-3 px-2">
           <div className="grid size-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-navy-500 to-navy-700 text-sm font-bold text-white ring-2 ring-white/10">
             {user?.fullName.slice(0, 1)}

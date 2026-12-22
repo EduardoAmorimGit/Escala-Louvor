@@ -100,7 +100,7 @@ function ServicePanel({ data, tab, setTab, overview, year, month }: { data: Serv
         <div className="py-3"><p className="tabular text-2xl font-semibold text-slate-600">{data.pendingCount}</p><p className="text-xs text-slate-500">Não responderam</p></div>
       </div>
       <div className="border-b border-slate-100 px-3 py-2">
-        <Tabs value={tab} onChange={setTab} items={[
+        <Tabs wrap value={tab} onChange={setTab} items={[
           { value: 'skills', label: 'Por instrumento' },
           { value: 'people', label: 'Todos os músicos' },
           { value: 'month', label: 'Respostas do mês' },
@@ -144,21 +144,25 @@ function ServicePanel({ data, tab, setTab, overview, year, month }: { data: Serv
 
       {tab === 'people' && (
         <>
-          <div className="grid gap-2 border-b border-slate-100 p-3 sm:grid-cols-3">
-            <div className="relative">
-              <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400" />
-              <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por nome" className="pl-9" aria-label="Buscar por nome" />
+          {/* Busca em linha própria e filtros abaixo, em duas colunas só quando o cartão tem largura
+              (container query): os textos dos filtros não ficam cortados. */}
+          <div className="@container border-b border-slate-100 p-3">
+            <div className="grid gap-2 @md:grid-cols-2">
+              <div className="relative @md:col-span-2">
+                <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400" />
+                <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por nome" className="pl-9" aria-label="Buscar por nome" />
+              </div>
+              <Select value={skill} onChange={(e) => setSkill(e.target.value)} aria-label="Habilidade">
+                <option value="">Todas as habilidades</option>
+                {data.availableBySkill.map((g) => <option key={g.instrumentId} value={g.instrumentId}>{g.name}</option>)}
+              </Select>
+              <Select value={status} onChange={(e) => setStatus(e.target.value as AvailabilityStatus | '')} aria-label="Disponibilidade">
+                <option value="">Todas as respostas</option>
+                <option value="AVAILABLE">Disponíveis</option>
+                <option value="UNAVAILABLE">Indisponíveis</option>
+                <option value="PENDING">Não responderam</option>
+              </Select>
             </div>
-            <Select value={skill} onChange={(e) => setSkill(e.target.value)} aria-label="Habilidade">
-              <option value="">Todas as habilidades</option>
-              {data.availableBySkill.map((g) => <option key={g.instrumentId} value={g.instrumentId}>{g.name}</option>)}
-            </Select>
-            <Select value={status} onChange={(e) => setStatus(e.target.value as AvailabilityStatus | '')} aria-label="Disponibilidade">
-              <option value="">Todas as respostas</option>
-              <option value="AVAILABLE">Disponíveis</option>
-              <option value="UNAVAILABLE">Indisponíveis</option>
-              <option value="PENDING">Não responderam</option>
-            </Select>
           </div>
           {people.length === 0 ? (
             <EmptyState title="Nenhum músico com esses filtros" />

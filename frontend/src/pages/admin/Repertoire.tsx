@@ -8,6 +8,7 @@ import { KeyPicker } from '../../components/KeyPicker'
 import { Popover } from '../../components/Popover'
 import { Button, EmptyState, ErrorState, Input, Select, Spinner } from '../../components/ui'
 import { isUrl, linkLabel } from '../../lib/format'
+import type { RepertoireSummary } from '../../lib/scalePending'
 import { useApi } from '../../lib/useApi'
 import { SongForm } from './Songs'
 
@@ -25,7 +26,7 @@ let seq = 0
 const rowKey = () => `r${++seq}`
 
 /** Repertório de um culto (usado na tela Escala e repertório). */
-export function RepertoireEditor({ serviceId, scaleVersion, onSaved, onDirtyChange }: { serviceId: number; scaleVersion: number; onSaved: () => void; onDirtyChange?: (dirty: boolean) => void }) {
+export function RepertoireEditor({ serviceId, scaleVersion, onSaved, onDirtyChange, onSummaryChange }: { serviceId: number; scaleVersion: number; onSaved: () => void; onDirtyChange?: (dirty: boolean) => void; onSummaryChange?: (summary: RepertoireSummary | null) => void }) {
   const repertoire = useApi<RepertoireItem[]>(`/api/admin/services/${serviceId}/repertoire`)
   const scale = useApi<ScaleData>(`/api/admin/services/${serviceId}/scale?v=${scaleVersion}`)
   const songs = useApi<Song[]>('/api/admin/songs')
@@ -37,6 +38,8 @@ export function RepertoireEditor({ serviceId, scaleVersion, onSaved, onDirtyChan
   const [creating, setCreating] = useState(false)
   const [dirty, setDirty] = useState(false)
   const [openPicker, setOpenPicker] = useState<string | null>(null)
+  // A lista já foi preenchida com o repertório salvo (evita contar 0 antes disso).
+  const [ready, setReady] = useState(false)
 
   // Repertório salvo que já foi carregado na lista. A lista só é refeita quando o repertório salvo
   // muda (abrir o culto, salvar); recarregar o banco de músicas não apaga o que ainda não foi salvo.
@@ -61,11 +64,20 @@ export function RepertoireEditor({ serviceId, scaleVersion, onSaved, onDirtyChan
       }),
     )
     setDirty(false)
+    setReady(true)
   }, [repertoire.data, songs.data])
 
   useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange])
 
   const songMap = useMemo(() => new Map(songs.data?.map((s) => [s.id, s]) ?? []), [songs.data])
+
+  // Resumo da lista em edição: contador da aba e pendências ao publicar a escala.
+  const summaryKey = ready ? JSON.stringify([rows.length, rows.filter((r) => r.singers.length === 0).map((r) => songMap.get(r.songId)?.title ?? 'Música')]) : null
+  useEffect(() => {
+    if (!summaryKey) return onSummaryChange?.(null)
+    const [count, withoutVocal] = JSON.parse(summaryKey) as [number, string[]]
+    onSummaryChange?.({ count, withoutVocal })
+  }, [summaryKey, onSummaryChange])
   // Quem está escalado no vocal deste culto aparece primeiro.
   const scaledVocal = useMemo(() => new Set(scale.data?.assignments.filter((a) => a.vocal).map((a) => a.userId) ?? []), [scale.data])
   // Último tom de cada cantor em cada música ("songId:userId" -> tom).
